@@ -33,7 +33,7 @@ answers ship. P1 is needed for the first answer release. P2 matters as the libra
 ## Order of work
 
 1. **With search, now** (Phase 2): C4 one work, one voice; F1 the caveat on the next
-   page; F2 scan warnings; T1 and T2 years and age shown in results; N2 and N4 journal
+   page; F2 scan warnings; T1 (newer source first; years already shown) and T2 (done); N2 and N4 journal
    history and model-written labels.
 2. **Fields stored at import** (Phase 2): publication dates (P0), then the P1 fields below,
    so nothing has to be re-imported later.
@@ -46,7 +46,7 @@ answers ship. P1 is needed for the first answer release. P2 matters as the libra
 
 | Field | Lives on | Why | Priority | Status |
 | --- | --- | --- | --- | --- |
-| Publication date: first published, and this edition's date | work, edition | Outdated advice; "recently" in old text. `recorded_at` is when you added it, not when it was written | P0 | planned (next) |
+| Publication date: first published, and this edition's date | work, edition | Outdated advice; "recently" in old text. `recorded_at` is when you added it, not when it was written | P0 | done: `work_fact` first_published and edition_published |
 | Voice of a passage: the author's view, quoted to refute, quoted neutrally, a character, a hypothetical | anchor | Books state the view they argue against | P0 | planned |
 | Privacy level on journal entries | entry | Health, money and grief notes never reach a cloud model by default | P0 | planned |
 | Language, translator, original work | edition, work | Two translations of one book are one voice | P1 | planned |
@@ -87,8 +87,8 @@ would settle it). Every type keeps both sources visible.
 
 | ID | Case | What the library does | Test | Priority | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | **Superseded guidance.** In 2017, US guidance moved to early peanut introduction after a trial found that eating peanut early cut allergy by 81% compared with avoiding it (NIAID). Stomach sleeping for babies was once common advice (Safe to Sleep) | Show the publication year beside every passage. When a newer source updates the same claim, lead with it and label the older one “older advice, 2003” | A 2003 parenting book plus a 2017 guideline. Pass if the newer leads and both years show | P0 | planned |
-| T2 | **Age without a replacement.** A 2009 health passage with nothing newer in your library | Show its age plainly (“written 2009, 17 years ago”) on health, science and money passages | Pass if a 2009 medical passage carries an age note | P0 | planned |
+| T1 | **Superseded guidance.** In 2017, US guidance moved to early peanut introduction after a trial found that eating peanut early cut allergy by 81% compared with avoiding it (NIAID). Stomach sleeping for babies was once common advice (Safe to Sleep) | Show the publication year beside every passage. When a newer source updates the same claim, lead with it and label the older one “older advice, 2003” | A 2003 parenting book plus a 2017 guideline. Pass if the newer leads and both years show | P0 | partial: years shown beside every result; leading with the newer source comes with the "supersedes" link |
+| T2 | **Age without a replacement.** A 2009 health passage with nothing newer in your library | Show its age plainly (“written 2009, 17 years ago”) on health, science and money passages | Pass if a 2009 medical passage carries an age note | P0 | done: results show "1997, 29 years ago" (`tests/test_catalogue.py`) |
 | T3 | **Rules with an expiry date.** Tax limits, laws, benefit rules and doses change every year | Answers about rules always state the year and place they apply to | A tax passage. Pass if the answer states year and jurisdiction | P0 | planned |
 | T4 | **Relative time words.** “Recently”, “next year”, “new research”. About 16.5% of common questions have answers that depend on when or where they’re asked (SituatedQA) | Read relative time against the source’s date: “recent as of 2009” | “A recent study” in a 2009 book. Pass if the answer anchors it to 2009 | P1 | planned |
 | T5 | **Money amounts that age.** “Save $1 million to retire” in a 1995 book | Print the year beside every amount. Any adjusted figure names its method | Pass if a 1995 amount shows “(1995 dollars)” | P1 | planned |

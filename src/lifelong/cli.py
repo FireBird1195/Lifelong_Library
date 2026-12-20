@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, journal, views
+from . import anchors, catalogue, journal, views
 from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
@@ -98,7 +98,9 @@ def works() -> None:
             typer.echo("No works yet. Try: lib add path/to/book.pdf")
         for row in rows:
             by = f" by {row['author']}" if row["author"] else ""
-            typer.echo(f"{row['id']}  {row['title']}{by}  ({row['editions']} edition(s))")
+            when = catalogue.dates(lib.conn, row["id"], row["active_edition"]).label()
+            when = f", {when}" if when else ""
+            typer.echo(f"{row['id']}  {row['title']}{by}  ({row['editions']} edition(s){when})")
             typer.echo(f"    active edition {row['active_edition']}")
 
 
@@ -132,13 +134,88 @@ def open_anchor(anchor: str) -> None:
     """Reopen a citation and check that it still says what it said."""
     with open_library() as lib:
         found = anchors.resolve(lib.conn, anchor)
+        if found.status == "ok":
+            work_id = lib.conn.execute(
+                "SELECT work_id FROM edition WHERE id = ?", (found.edition_id,)
+            ).fetchone()[0]
+            when = catalogue.dates(lib.conn, work_id, found.edition_id).label()
     if found.status != "ok":
         fail(f"{found.status}: {found.reason}")
-    typer.echo(f"{found.work_title}, {found.edition_label or found.edition_id}, {found.location}")
+    title = f"{found.work_title} ({when})" if when else found.work_title
+    typer.echo(f"{title}, {found.edition_label or found.edition_id}, {found.location}")
     before, quote, after = map(_one_line, (found.prefix, found.quote, found.suffix))
     typer.echo(f"  ...{before} [{quote}] {after}...")
     if not found.is_current_edition:
         typer.echo("  (this is an older edition; search now uses a newer one)")
+
+
+SOURCE_NOTE = {"owner": "you", "file": "the file", "guess": "a guess; confirm or correct it"}
+
+
+@app.command("set")
+def set_facts(
+    work: str,
+    title: Annotated[str | None, typer.Option(help="Correct the title")] = None,
+    author: Annotated[str | None, typer.Option(help="Correct the author")] = None,
+    published: Annotated[
+        str | None, typer.Option(help="Year first published: 1997, 1997-08 or 1997-08-31")
+    ] = None,
+    edition: Annotated[str | None, typer.Option(help="Edition ID, for --edition-published")] = None,
+    edition_published: Annotated[
+        str | None, typer.Option(help="Year this edition was published")
+    ] = None,
+) -> None:
+    """Correct or confirm a work's title, author and years. The old values stay in history."""
+    if edition_published and not edition:
+        fail("--edition-published needs --edition ed_...")
+    with open_library() as lib:
+        try:
+            catalogue.set_facts(
+                lib.conn,
+                work,
+                edition,
+                title=title,
+                author=author,
+                first_published=published,
+                edition_published=edition_published,
+            )
+        except catalogue.FactError as exc:
+            fail(str(exc))
+    typer.echo(f"recorded for {work}")
+
+
+@app.command()
+def facts(work: str) -> None:
+    """Show a work's title, author and years, who says so, and their history."""
+    with open_library() as lib:
+        editions = lib.editions(work)
+        if not editions:
+            fail(f"no work with id {work}")
+        now = catalogue.current(lib.conn, work)
+        for field in catalogue.WORK_FIELDS:
+            fact = now.get(field)
+            value = f"{fact.value}  (from {SOURCE_NOTE[fact.source]})" if fact else "unknown"
+            typer.echo(f"{field:18} {value}")
+        for ed in editions:
+            fact = catalogue.current(lib.conn, work, ed["id"]).get("edition_published")
+            value = f"{fact.value}  (from {SOURCE_NOTE[fact.source]})" if fact else "unknown"
+            typer.echo(f"{'edition_published':18} {value}  [{ed['label'] or ed['id']}]")
+        past = catalogue.history(lib.conn, work)
+        active = lib.conn.execute(
+            "SELECT edition_id FROM active_rendition WHERE work_id = ?", (work,)
+        ).fetchone()
+        if active:
+            now = {**now, **catalogue.current(lib.conn, work, active[0])}
+    flag = {"first_published": "--published", "edition_published": "--edition-published"}
+    guesses = [f for f in now.values() if f.source == "guess"]
+    if guesses:
+        flags = " ".join(f'{flag.get(f.field, "--" + f.field)} "{f.value}"' for f in guesses)
+        if any(f.edition_id for f in guesses):
+            flags += f" --edition {active[0]}"
+        typer.echo(f"to confirm the guesses: lib set {work} {flags}")
+    typer.echo("history:")
+    for f in past:
+        typer.echo(f"  {display(f.recorded_at)}  {f.field} = {f.value}  ({f.source})")
 
 
 @app.command("delete-work")
@@ -179,7 +256,7 @@ def search(
         tag = "exact" if hit.exact else "words only, not this exact spelling"
         if hit.front_matter:
             tag += "; copyright or contents page"
-        typer.echo(f"{hit.rank}. {hit.title}, {label}, {hit.location}  [{tag}]")
+        typer.echo(f"{hit.rank}. {hit.source}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
         if hit.quote:
             typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
@@ -198,7 +275,7 @@ def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
         page = lib.conn.execute("SELECT text FROM block WHERE id = ?", (h.block_id,)).fetchone()
         label = f", {h.edition_label}" if h.edition_label else ""
         body = views.excerpt(page["text"], h.quote) or h.snippet
-        columns.append((f"[{i}] {h.title}{label}, {h.location}", body))
+        columns.append((f"[{i}] {h.source}{label}, {h.location}", body))
     width = shutil.get_terminal_size((100, 24)).columns
     for line in views.side_by_side(columns, width):
         typer.echo(line)

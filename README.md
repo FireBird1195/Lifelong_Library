@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "120 passed"
+uv run pytest            # should end with "149 passed"
 uv run lib --help
 ```
 
@@ -110,7 +110,16 @@ uv run lib search "earn money" --side-by-side   # the best page from each book, 
 ```
 
 Each exact hit prints a ready-made `lib pin` command, so a search result becomes a
-citation in one step.
+citation in one step. Every result shows when its source was written, and older sources
+say their age, e.g. `(1997, 29 years ago)`. A year with `?` is a guess from the copyright
+page; confirm or correct it:
+
+```powershell
+uv run lib facts $work                        # title, author, years, who says so, history
+uv run lib set $work --title "Window Functions" --published 2019
+```
+
+See `docs/concepts/11-dates-and-who-says-so.md`.
 
 ### Benchmark
 
@@ -217,8 +226,9 @@ are in [`docs/limits.md`](docs/limits.md).
      where your sources disagree;
    * bad and locked files (done): plain errors, copy-restricted PDFs, cleanup after a
      crash, a disk-space check, copyright and contents pages ranked last;
-   * dates and catalogue facts on every source: publication years shown in results, the
-     age of health and money advice (T1, T2), titles you can correct;
+   * dates and catalogue facts (done): publication years and age shown in results (T2),
+     titles, authors and years you can correct, with their history; next, leading with
+     the newer source when one replaces another (T1);
    * the caveat on the next page (F1), scan-quality warnings (F2), and journal history
      with model-written labels (N2, N4);
    * natural questions (today they score 0 on the benchmark);

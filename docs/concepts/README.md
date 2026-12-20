@@ -16,3 +16,4 @@ answer them before opening the answers.
 | 08 | [Keyword search you can check](08-keyword-search-you-can-check.md) | `search.py`, `migrations/0003_search.sql` |
 | 09 | [Measuring search](09-measuring-search.md) | `evaluate.py`, `migrations/0004_eval.sql` |
 | 10 | [Failing safely on bad files](10-failing-safely.md) | `parsers/pdf.py`, `archive.py`, `tests/test_import_hardening.py` |
+| 11 | [Dates, and who says so](11-dates-and-who-says-so.md) | `catalogue.py`, `migrations/0006_catalogue.sql` |

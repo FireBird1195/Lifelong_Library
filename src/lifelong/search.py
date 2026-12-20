@@ -20,7 +20,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
-from . import anchors
+from . import anchors, catalogue
 from . import db as dbmod
 from .clock import utc_now
 
@@ -52,6 +52,13 @@ class Hit:
     snippet: str
     quote: str | None  # a line around the exact match, ready for `lib pin`, if unique on its page
     front_matter: bool = False  # a copyright or contents page: ranked after the real text
+    dates: catalogue.Dates | None = None  # when it was written, so old advice shows its age
+
+    @property
+    def source(self) -> str:
+        """'Title (1997, 29 years ago)', or just the title if the year is unknown."""
+        when = self.dates.label() if self.dates else ""
+        return f"{self.title} ({when})" if when else self.title
 
     @property
     def location(self) -> str:
@@ -320,6 +327,11 @@ def search(
     # before words only; and BM25 order within that (rows arrived in BM25 order, and
     # Python's sort keeps that order for equal keys).
     hits = sorted(exact_hits + word_hits, key=lambda h: h.front_matter)
+    known: dict[str, catalogue.Dates] = {}
+    for hit in hits[:limit]:
+        if hit.edition_id not in known:
+            known[hit.edition_id] = catalogue.dates(conn, hit.work_id, hit.edition_id)
+        hit.dates = known[hit.edition_id]
     for i, hit in enumerate(hits[:limit], start=1):
         hit.rank = i
     return hits[:limit]
