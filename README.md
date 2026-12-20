@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "166 passed"
+uv run pytest            # should end with "177 passed"
 uv run lib --help
 ```
 
@@ -212,6 +212,8 @@ The data model, in one line each:
 | block | integer | One page (for now) of one rendition. Immutable. |
 | anchor | random ID `anc_` | An exact quote at exact offsets in one block. Immutable. |
 | entry / revision | `ent_` / `rev_` | Your journal. Revisions are immutable. |
+| work fact / anchor fact | integer | Who says what about a work (title, years) or a citation (its voice). Append-only. |
+| entry privacy | integer | A change to an entry's privacy level. Append-only. |
 | deletion | (kind, ID) | A tombstone that hides a record everywhere. |
 | question | random ID `qst_` | A benchmark question and the citation that answers it. |
 | run | random ID `run_` | One scored benchmark run, with its settings. Immutable. |
@@ -234,6 +236,8 @@ are in [`docs/limits.md`](docs/limits.md).
    * dates and catalogue facts (done): publication years and age shown in results (T2),
      titles, authors and years you can correct, with their history; next, leading with
      the newer source when one replaces another (T1);
+   * whose view a citation is, and privacy on journal entries with one gate before any
+     model call (done);
    * results you can trust (done): each page once (C4), the caveat on the next page
      (F1), garbled-scan warnings (F2), model-written journal text labelled (N4);
    * natural questions (today they score 0 on the benchmark);
@@ -266,3 +270,18 @@ review.
 Everything runs on your machine. No network calls happen in this phase. Personal files,
 patient records, employer-confidential material and secrets must never be committed; the
 test fixtures are invented.
+
+Journal entries are `private` by default: a model on this machine may read them later, a
+cloud model never. Mark health, money or grief notes `sensitive` so no model reads them,
+or open one up deliberately:
+
+```powershell
+uv run lib believe "My blood pressure is high" --privacy sensitive
+uv run lib privacy ent_... cloud_permitted       # recorded with its date; never silent
+```
+
+Every future model call must pass one gate that refuses the whole request if any item is
+not allowed (`docs/decisions/0009-privacy-gate.md`). Citations can also say whose view
+they are, so a view a book argues against is never quoted as its advice:
+`lib pin ... --voice opposing`, or later `lib voice anc_... author`
+(`docs/concepts/13-voice-and-privacy.md`).

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from . import db as dbmod
+from . import privacy as privacy_rules
 from .clock import stored_moment, utc_now
 from .ids import new_id
 
@@ -96,10 +97,13 @@ def add(
     occurred_at: datetime | str | None = None,
     links: list[tuple[str, str]] | None = None,
     author: str = "owner",
+    privacy: str | None = None,
 ) -> str:
-    """Write a new entry. Returns its ID."""
+    """Write a new entry. Returns its ID. ``privacy`` defaults to "private" (privacy.py)."""
     if kind not in KINDS:
         raise ValueError(f"unknown kind {kind!r}; use one of {', '.join(KINDS)}")
+    if privacy is not None:
+        privacy_rules.check_level(privacy)
     links = links or []
     _check_links(links)
     entry_id = new_id("entry")
@@ -111,6 +115,8 @@ def add(
         _write_revision(
             conn, entry_id, 1, body, data or {}, stored_moment(occurred_at), links, author
         )
+        if privacy not in (None, privacy_rules.DEFAULT):
+            privacy_rules.record(conn, entry_id, privacy)
     return entry_id
 
 

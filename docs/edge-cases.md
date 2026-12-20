@@ -46,8 +46,8 @@ answers ship. P1 is needed for the first answer release. P2 matters as the libra
 | Field | Lives on | Why | Priority | Status |
 | --- | --- | --- | --- | --- |
 | Publication date: first published, and this edition's date | work, edition | Outdated advice; "recently" in old text. `recorded_at` is when you added it, not when it was written | P0 | done: `work_fact` first_published and edition_published |
-| Voice of a passage: the author's view, quoted to refute, quoted neutrally, a character, a hypothetical | anchor | Books state the view they argue against | P0 | planned |
-| Privacy level on journal entries | entry | Health, money and grief notes never reach a cloud model by default | P0 | planned |
+| Voice of a passage: the author's view, quoted to refute, quoted neutrally, a character, a hypothetical | anchor | Books state the view they argue against | P0 | done: `lib pin --voice`, `lib voice`; shown by `lib open` and `lib show` |
+| Privacy level on journal entries | entry | Health, money and grief notes never reach a cloud model by default | P0 | done: private by default, `sensitive`, `cloud_permitted`; one gate, `privacy.check` (ADR 0009) |
 | Language, translator, original work | edition, work | Two translations of one book are one voice | P1 | planned |
 | Country or jurisdiction, intended audience | work | Tax, law and retirement advice is local | P1 | planned |
 | Evidence type | work or anchor | Show how strong each side is instead of counting books | P1 | planned |
