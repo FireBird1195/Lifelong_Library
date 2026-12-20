@@ -1,11 +1,14 @@
 """The benchmark: questions with known answers, scored the same way every time."""
 
 import json
+import random
 import sqlite3
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from typer.testing import CliRunner
 
 from lifelong import anchors
@@ -297,3 +300,70 @@ def test_eval_commands(tmp_path, monkeypatch, edition_a):
     assert "2 question(s)" in invoke(runner, "eval", "list")
     mine = invoke(runner, "eval", "run", "--split", "all")
     assert "(library, all)" in mine and "missed:" not in mine
+
+
+# ---- checked against ranx, an independent implementation ------------------------------------
+
+
+def _ranx_inputs(ranks: dict[str, int | None]):
+    """Turn {question: rank of the first right page, or None} into ranx qrels and a run."""
+    qrels = {q: {"right": 1} for q in ranks}
+    run = {}
+    for q, rank in ranks.items():
+        # Ten results scored 10 down to 1; the right page, if found, sits at its rank.
+        run[q] = {
+            ("right" if position == rank else f"wrong{position}"): float(11 - position)
+            for position in range(1, 11)
+        }
+    return qrels, run
+
+
+@pytest.mark.filterwarnings("ignore::SyntaxWarning", "ignore::DeprecationWarning")
+@given(ranks=st.lists(st.one_of(st.none(), st.integers(1, 10)), min_size=1, max_size=40))
+@settings(max_examples=40, deadline=None)
+def test_hit_at_k_and_mrr_agree_with_ranx(ranks):
+    ranx = pytest.importorskip("ranx")
+    by_question = {f"q{i}": r for i, r in enumerate(ranks)}
+    ours = evals.score([result(q, r) for q, r in by_question.items()])["overall"]
+    qrels, run = _ranx_inputs(by_question)
+    theirs = ranx.evaluate(
+        ranx.Qrels(qrels), ranx.Run(run), ["hit_rate@1", "hit_rate@5", "hit_rate@10", "mrr@10"]
+    )
+    assert ours["hit@1"] == pytest.approx(theirs["hit_rate@1"], abs=1e-4)
+    assert ours["hit@5"] == pytest.approx(theirs["hit_rate@5"], abs=1e-4)
+    assert ours["hit@10"] == pytest.approx(theirs["hit_rate@10"], abs=1e-4)
+    assert ours["mrr"] == pytest.approx(theirs["mrr@10"], abs=1e-4)
+
+
+def test_paired_test_by_hand():
+    assert evals.paired_p_value([0.5, 1.0], [0.5, 1.0]) == 1.0  # nothing changed
+    # One question improved by 1: of the two sign flips, both are as extreme. p = 1.
+    assert evals.paired_p_value([0.0], [1.0]) == 1.0
+    # Five questions all improved by the same amount: only "all up" and "all down" are as
+    # extreme as the real result, so p = 2 / 32.
+    assert evals.paired_p_value([0.0] * 5, [1.0] * 5) == pytest.approx(2 / 32)
+
+
+@pytest.mark.filterwarnings("ignore::SyntaxWarning", "ignore::DeprecationWarning")
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_paired_test_agrees_with_ranx(seed):
+    ranx = pytest.importorskip("ranx")
+    rng = random.Random(seed)
+    before = {f"q{i}": rng.choice([None, 1, 2, 3, 5, 8]) for i in range(60)}
+    after = {q: (rng.choice([1, 2]) if rng.random() < 0.3 else r) for q, r in before.items()}
+    a = fake_run([result(q, r) for q, r in before.items()])
+    b = fake_run([result(q, r) for q, r in after.items()])
+    ours = evals.compare(a, b).paired["p"]
+    qrels = ranx.Qrels(_ranx_inputs(before)[0])
+    run_a = ranx.Run(_ranx_inputs(before)[1], name="before")
+    run_b = ranx.Run(_ranx_inputs(after)[1], name="after")
+    report = ranx.compare(
+        qrels,
+        runs=[run_a, run_b],
+        metrics=["mrr@10"],
+        stat_test="fisher",
+        n_permutations=20_000,
+        random_seed=seed,
+    )
+    theirs = report.to_dict()["after"]["comparisons"]["before"]["mrr@10"]
+    assert ours == pytest.approx(theirs, abs=0.02)

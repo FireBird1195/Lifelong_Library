@@ -818,6 +818,18 @@ def eval_compare(
             typer.echo(f"{label}: {', '.join(ids)}")
     for task_id, x, y in diff.moved:
         typer.echo(f"moved: {task_id} from {x} to {y}")
+    paired = diff.paired
+    if paired.get("questions"):
+        verdict = (
+            "unlikely to be chance"
+            if paired["p"] < evals.SIGNIFICANT
+            else f"could be chance; keep a change only if p < {evals.SIGNIFICANT} on the holdout"
+        )
+        typer.echo(
+            f"MRR on the {paired['questions']} questions both runs asked:"
+            f" {paired['mrr_before']:.3f} -> {paired['mrr_after']:.3f},"
+            f" p = {paired['p']:.3f} ({verdict})"
+        )
 
 
 # ---- safety -------------------------------------------------------------------------

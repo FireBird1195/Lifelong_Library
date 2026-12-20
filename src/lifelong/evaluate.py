@@ -33,11 +33,20 @@ Metrics (over the questions that have an answer):
   result 2, ... 0 if it is not in the first 10. It rewards putting the answer on top.
 * **Abstention rate:** the share of no-answer questions where search returned nothing.
 * **Latency p50 / p95:** the typical and the slow-end time for one search, in milliseconds.
+
+**Is a change real, or luck?** With a hundred questions, MRR can move a few points by
+chance. ``compare`` runs a *paired randomization test* on the questions both runs asked:
+if the change did nothing, each question's before and after scores are interchangeable,
+so it swaps them at random many times and counts how often a difference at least as big
+as the real one appears. That share is the p-value. Keep a change when the holdout
+improves with p below 0.05. (``tests/test_eval.py`` checks these numbers against ranx.)
 """
 
 import hashlib
+import itertools
 import json
 import math
+import random
 import sqlite3
 import time
 from dataclasses import asdict, dataclass, field
@@ -53,6 +62,9 @@ KINDS = ("exact", "words", "question", "meaning", "conflict", "abstain")  # abst
 SPLITS = ("dev", "holdout")
 DEPTH = 10  # how many results each question looks at
 METRIC_NAMES = ("hit@1", "hit@5", "hit@10", "mrr")
+SIGNIFICANT = 0.05  # keep a change only if p is below this
+EXACT_UP_TO = 16  # questions that changed; beyond this, sample the swaps
+ROUNDS = 20_000  # random swaps when sampling, with a fixed seed so results repeat
 
 
 class EvalError(ValueError):
@@ -487,6 +499,7 @@ class Comparison:
     broke: list[str]  # questions found before and missed now
     moved: list[tuple[str, int, int]]  # found both times, at a different rank
     warnings: list[str]
+    paired: dict = field(default_factory=dict)  # MRR on shared questions, and its p-value
 
 
 def compare(before: Run, after: Run) -> Comparison:
@@ -531,4 +544,45 @@ def compare(before: Run, after: Run) -> Comparison:
     )
     if changed:
         warnings.append("settings changed: " + ", ".join(changed))
-    return Comparison(before, after, rows, fixed, broke, moved, warnings)
+    shared = [t for t in sorted(old.keys() & new.keys()) if old[t]["kind"] != "abstain"]
+    a_rr = [reciprocal_rank(old[t]["rank"]) for t in shared]
+    b_rr = [reciprocal_rank(new[t]["rank"]) for t in shared]
+    paired = {
+        "questions": len(shared),
+        "mrr_before": round(sum(a_rr) / len(shared), 4) if shared else None,
+        "mrr_after": round(sum(b_rr) / len(shared), 4) if shared else None,
+        "p": round(paired_p_value(a_rr, b_rr), 4) if shared else None,
+    }
+    return Comparison(before, after, rows, fixed, broke, moved, warnings, paired)
+
+
+def reciprocal_rank(rank: int | None) -> float:
+    return 1 / rank if rank else 0.0
+
+
+def paired_p_value(before: list[float], after: list[float]) -> float:
+    """Two-sided paired randomization test of mean(after - before).
+
+    Under "the change did nothing", each question's difference is as likely to be
+    negative as positive. Flip the signs every possible way (or, when many questions
+    changed, ``ROUNDS`` random ways with a fixed seed) and return the share of flips whose
+    total is at least as far from zero as the real one.
+    """
+    diffs = [b - a for a, b in zip(before, after, strict=True) if b != a]
+    observed = abs(sum(diffs))
+    if observed == 0:
+        return 1.0
+    tolerance = 1e-12
+    if len(diffs) <= EXACT_UP_TO:
+        flips = list(itertools.product((1, -1), repeat=len(diffs)))
+        extreme = sum(
+            abs(sum(sign * d for sign, d in zip(signs, diffs, strict=True))) >= observed - tolerance
+            for signs in flips
+        )
+        return extreme / len(flips)
+    rng = random.Random(0)
+    extreme = sum(
+        abs(sum(d if rng.random() < 0.5 else -d for d in diffs)) >= observed - tolerance
+        for _ in range(ROUNDS)
+    )
+    return (extreme + 1) / (ROUNDS + 1)

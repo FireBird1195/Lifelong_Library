@@ -12,6 +12,7 @@ similar sentence in another edition.
 
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 
 from . import db as dbmod
@@ -55,12 +56,20 @@ class Resolution:
 LOOKALIKES = ("'\u2018\u2019", '"\u201c\u201d')
 
 
+def _char_pattern(char: str) -> str:
+    group = next((g for g in LOOKALIKES if char in g), None)
+    if group:
+        return f"[{re.escape(group)}]"
+    # An accented letter can be stored as one character (é) or as a letter plus a
+    # combining accent (e + \u0301). They look identical, so either form matches.
+    decomposed = unicodedata.normalize("NFD", char)
+    if decomposed != char:
+        return f"(?:{re.escape(char)}|{re.escape(decomposed)})"
+    return re.escape(char)
+
+
 def _word_pattern(word: str) -> str:
-    parts = []
-    for char in word:
-        group = next((g for g in LOOKALIKES if char in g), None)
-        parts.append(f"[{re.escape(group)}]" if group else re.escape(char))
-    return "".join(parts)
+    return "".join(_char_pattern(char) for char in unicodedata.normalize("NFC", word))
 
 
 def typed_pattern(text: str) -> str:
@@ -69,8 +78,10 @@ def typed_pattern(text: str) -> str:
     PDFs disagree about invisible things: some books extract with a tab between every
     word, others break lines mid-sentence, and most use curly quotes. You cannot see the
     difference on screen, so a citation must not depend on it. So any run of spaces, tabs
-    or line breaks matches wherever you typed a space, and straight and curly quotes match
-    each other. Every letter, digit and other punctuation mark must still match exactly.
+    or line breaks matches wherever you typed a space, straight and curly quotes match
+    each other, and an accented letter matches whether it is stored as one character or
+    as a letter plus a combining accent. Every letter, digit and other punctuation mark
+    must still match exactly.
     """
     return r"\s+".join(_word_pattern(word) for word in text.split())
 

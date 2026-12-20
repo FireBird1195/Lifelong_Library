@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "177 passed"
+uv run pytest            # should end with "188 passed"
 uv run lib --help
 ```
 
@@ -136,7 +136,7 @@ uv run lib eval add "how do I number rows within a group?" --anchor anc_... --ki
 uv run lib eval add "photosynthesis" --kind abstain     # something your library lacks
 uv run lib eval run                     # the dev questions; lists what it missed
 uv run lib eval run --split holdout     # numbers only, before you keep a change
-uv run lib eval compare                 # the last two runs, metric by metric
+uv run lib eval compare                 # the last two runs, and whether the change is luck
 ```
 
 Try it on the public test set without touching your library:
@@ -148,7 +148,11 @@ uv run lib eval run --tasks tests\fixtures\eval-tasks.jsonl --split all
 Remove-Item Env:LIFELONG_HOME
 ```
 
-See `docs/concepts/09-measuring-search.md` for Hit@k, MRR, abstention and the holdout.
+See `docs/concepts/09-measuring-search.md` for Hit@k, MRR, abstention and the holdout. Note 14
+explains the significance test, and the random-input tests that hunt for bugs.
+
+To look inside the database without the app, open it read-only in a browser:
+`uv run datasette serve "$HOME\LibraryData\archive.sqlite"`.
 
 ### Your study plan
 
