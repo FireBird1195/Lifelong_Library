@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, views
+from . import anchors, catalogue, journal, quality, views
 from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
@@ -122,7 +122,44 @@ def pin(edition: str, page: int, quote: str) -> None:
             anchor_id = anchors.pin(lib.conn, edition, page, quote)
         except anchors.QuoteError as exc:
             fail(str(exc))
+        warn_if_garbled(_anchor_page(lib, anchor_id))
         typer.echo(anchor_id)
+
+
+GARBLED = "the text of this page looks garbled ({}), perhaps a poor scan: check the quote, and\n"
+GARBLED += "especially any numbers, against the book itself"
+
+
+def warn_if_garbled(page_text: str | None) -> None:
+    """Say so when a page's text may be wrong (edge case F2). Goes to stderr, so scripts
+    that read the printed ID still work."""
+    reason = quality.problem(page_text or "")
+    if reason:
+        typer.secho("note: " + GARBLED.format(reason), fg=typer.colors.YELLOW, err=True)
+
+
+def _anchor_page(lib: Library, anchor_id: str) -> str | None:
+    row = lib.conn.execute(
+        "SELECT b.text FROM anchor a JOIN block b ON b.id = a.block_id WHERE a.id = ?",
+        (anchor_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+@app.command()
+def page(edition: str, number: int) -> None:
+    """Read one whole page of an edition, e.g. the page a search result continues on."""
+    with open_library() as lib:
+        row = lib.conn.execute(
+            "SELECT b.text FROM block b JOIN rendition r ON r.id = b.rendition_id"
+            " WHERE r.edition_id = ? AND b.file_page = ?"
+            " ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1",
+            (edition, number),
+        ).fetchone()
+    if row is None:
+        fail(f"edition {edition} has no page {number}")
+    warn_if_garbled(row[0])
+    typer.echo(row[0].rstrip() or "(no text on this page: it may be a scan or an image)")
 
 
 def _one_line(text: str | None) -> str:
@@ -139,6 +176,7 @@ def open_anchor(anchor: str) -> None:
                 "SELECT work_id FROM edition WHERE id = ?", (found.edition_id,)
             ).fetchone()[0]
             when = catalogue.dates(lib.conn, work_id, found.edition_id).label()
+            warn_if_garbled(_anchor_page(lib, anchor))
     if found.status != "ok":
         fail(f"{found.status}: {found.reason}")
     title = f"{found.work_title} ({when})" if when else found.work_title
@@ -251,13 +289,21 @@ def search(
     if not hits:
         typer.echo("No matches." + ("" if exact else " Check the spelling, or try fewer words."))
         return
+    works = len({h.work_id for h in hits})
+    typer.echo(f"{len(hits)} page(s) from {works} work(s); each page is listed once.")
     for hit in hits:
         label = hit.edition_label or hit.edition_id
         tag = "exact" if hit.exact else "words only, not this exact spelling"
+        if hit.matches > 1:
+            tag += f", {hit.matches} times on this page"
         if hit.front_matter:
             tag += "; copyright or contents page"
+        if hit.low_quality:
+            tag += f"; text looks garbled ({hit.low_quality}): check the page before quoting"
         typer.echo(f"{hit.rank}. {hit.source}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
+        if hit.next_page:
+            typer.echo(f"   continues on file page {hit.next_page}: {hit.next_opening}")
         if hit.quote:
             typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
 
@@ -275,7 +321,12 @@ def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
         page = lib.conn.execute("SELECT text FROM block WHERE id = ?", (h.block_id,)).fetchone()
         label = f", {h.edition_label}" if h.edition_label else ""
         body = views.excerpt(page["text"], h.quote) or h.snippet
-        columns.append((f"[{i}] {h.source}{label}, {h.location}", body))
+        if h.next_page:
+            body += f"\n(continues on file page {h.next_page}: {h.next_opening})"
+        heading = f"[{i}] {h.source}{label}, {h.location}"
+        if h.low_quality:
+            heading += " [text looks garbled: check the page]"
+        columns.append((heading, body))
     width = shutil.get_terminal_size((100, 24)).columns
     for line in views.side_by_side(columns, width):
         typer.echo(line)
@@ -375,7 +426,8 @@ def revise(entry: str, text: str, when: When = None, cites: Cites = None) -> Non
 def _print_revision(rev: journal.Revision, *, header: bool = True) -> None:
     if header:
         typer.echo(f"{rev.entry_id}  {rev.kind}  {display(rev.occurred_at, rev.occurred_tz)}")
-    typer.echo(f"  v{rev.revision} (written {display(rev.recorded_at)}): {rev.body}")
+    by = " by a model, not by you" if rev.author == "model" else ""
+    typer.echo(f"  v{rev.revision} (written {display(rev.recorded_at)}{by}): {rev.body}")
     for key, value in rev.data.items():
         if value:
             typer.echo(f"    {key}: {value}")

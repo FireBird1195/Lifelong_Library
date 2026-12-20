@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "149 passed"
+uv run pytest            # should end with "166 passed"
 uv run lib --help
 ```
 
@@ -120,6 +120,11 @@ uv run lib set $work --title "Window Functions" --published 2019
 ```
 
 See `docs/concepts/11-dates-and-who-says-so.md`.
+
+Each page is listed once. A match near the end of a page shows how the next page begins,
+because the caveat is often there; read that whole page with `lib page ed_... 43`. Pages
+whose text looks garbled (a poor scan) are flagged, so check them against the book before
+quoting. See `docs/concepts/12-results-you-can-trust.md`.
 
 ### Benchmark
 
@@ -229,8 +234,8 @@ are in [`docs/limits.md`](docs/limits.md).
    * dates and catalogue facts (done): publication years and age shown in results (T2),
      titles, authors and years you can correct, with their history; next, leading with
      the newer source when one replaces another (T1);
-   * the caveat on the next page (F1), scan-quality warnings (F2), and journal history
-     with model-written labels (N2, N4);
+   * results you can trust (done): each page once (C4), the caveat on the next page
+     (F1), garbled-scan warnings (F2), model-written journal text labelled (N4);
    * natural questions (today they score 0 on the benchmark);
    * a smaller database, backup retention, and a repeatable scale test;
    * more sources: video transcripts (with speakers), EPUB, web articles (saved as

@@ -36,10 +36,10 @@ def side_by_side(columns: list[tuple[str, str]], width: int) -> list[str]:
         lines: list[str] = []
         for heading, body in columns:
             lines += textwrap.wrap(heading, width) + ["-" * min(width, 40)]
-            lines += textwrap.wrap(body, width) + [""]
+            lines += _wrap(body, width) + [""]
         return lines[:-1]
     cells = [
-        textwrap.wrap(heading, column) + ["-" * column] + textwrap.wrap(body, column)
+        textwrap.wrap(heading, column) + ["-" * column] + _wrap(body, column)
         for heading, body in columns
     ]
     height = max(len(c) for c in cells)
@@ -48,6 +48,11 @@ def side_by_side(columns: list[tuple[str, str]], width: int) -> list[str]:
         parts = [(c[i] if i < len(c) else "").ljust(column) for c in cells]
         rows.append(SEPARATOR.join(parts).rstrip())
     return rows
+
+
+def _wrap(body: str, width: int) -> list[str]:
+    """Wrap each paragraph (separated by a line break) on its own."""
+    return [line for para in body.split("\n") for line in textwrap.wrap(para, width)]
 
 
 def excerpt(page: str, around: str | None, chars: int = 480) -> str | None:

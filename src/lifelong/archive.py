@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import catalogue
+from . import catalogue, quality
 from . import db as dbmod
 from .blobs import BlobStore
 from .clock import utc_now
@@ -41,6 +41,7 @@ class Receipt:
     pages: int
     pages_without_text: list[int] = field(default_factory=list)
     restricted: bool = False  # encrypted only against printing or copying; opened normally
+    pages_low_quality: list[int] = field(default_factory=list)  # text looks garbled (scans)
 
     def summary(self) -> str:
         line = (
@@ -48,6 +49,11 @@ class Receipt:
         )
         if self.pages_without_text:
             line += f" (no text on pages {page_ranges(self.pages_without_text)})"
+        if self.pages_low_quality:
+            line += (
+                f" (text looks garbled on pages {page_ranges(self.pages_low_quality)},"
+                " perhaps a poor scan: check those pages before quoting them)"
+            )
         if self.restricted:
             line += " (copy/print-restricted PDF, opened without a password)"
         return line
@@ -124,6 +130,9 @@ class Library:
 
         try:
             parsed: ParseResult = parse(self.blobs.path_for(sha))
+            parsed.report["pages_low_quality"] = [
+                b.file_page or b.seq for b in parsed.blocks if quality.problem(b.text)
+            ]
         except BaseException:
             self._forget_unrecorded(sha, new)  # a refused file leaves nothing behind
             raise
@@ -174,6 +183,7 @@ class Library:
             pages=parsed.report.get("pages", len(parsed.blocks)),
             pages_without_text=parsed.report.get("pages_without_text", []),
             restricted=parsed.report.get("opened_with_restrictions", False),
+            pages_low_quality=parsed.report["pages_low_quality"],
         )
 
     @staticmethod
@@ -270,6 +280,7 @@ class Library:
             pages=report.get("pages", 0),
             pages_without_text=report.get("pages_without_text", []),
             restricted=report.get("opened_with_restrictions", False),
+            pages_low_quality=report.get("pages_low_quality", []),
         )
 
     @staticmethod

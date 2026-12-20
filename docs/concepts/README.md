@@ -17,3 +17,4 @@ answer them before opening the answers.
 | 09 | [Measuring search](09-measuring-search.md) | `evaluate.py`, `migrations/0004_eval.sql` |
 | 10 | [Failing safely on bad files](10-failing-safely.md) | `parsers/pdf.py`, `archive.py`, `tests/test_import_hardening.py` |
 | 11 | [Dates, and who says so](11-dates-and-who-says-so.md) | `catalogue.py`, `migrations/0006_catalogue.sql` |
+| 12 | [Results you can trust](12-results-you-can-trust.md) | `search.py`, `quality.py`, `tests/test_results.py` |
