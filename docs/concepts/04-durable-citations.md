@@ -45,6 +45,9 @@ So `pin` matches what you *type* loosely and stores what the page *says* exactly
 
 * any run of spaces, tabs or line breaks matches wherever you typed a space;
 * straight and curly quotes and apostrophes match each other;
+* an accented letter matches whether it is stored as one character (`é`) or as a letter
+  plus a combining accent (`e` + `\u0301`). Random-input tests (note 14) found this one:
+  a quote typed on a keyboard failed to pin on a page that stored accents the other way;
 * every letter, digit, capital and other punctuation mark must still match.
 
 The anchor stores the page's own characters (tabs, curly quotes and all), so the database

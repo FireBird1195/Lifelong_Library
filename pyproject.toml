@@ -14,8 +14,11 @@ lib = "lifelong.cli:app"
 
 [dependency-groups]
 dev = [
+    "datasette>=0.65.7",
     "fpdf2>=2.9.0",
+    "hypothesis>=6.177.1",
     "pytest>=8",
+    "ranx>=0.3.21",
     "ruff>=0.6",
 ]
 
