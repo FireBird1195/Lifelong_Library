@@ -11,6 +11,8 @@ from typing import Annotated
 import typer
 
 from . import anchors, journal
+from . import backup as backups
+from . import plan as plans
 from .archive import Library
 from .clock import display
 
@@ -274,6 +276,232 @@ def delete_entry(entry: str, reason: str = "") -> None:
         except KeyError as exc:
             fail(str(exc))
         typer.echo(f"deleted {entry}")
+
+
+# ---- the study plan -------------------------------------------------------------------
+
+plan_app = typer.Typer(no_args_is_help=True, help="Your study plan: import, link, log, review.")
+app.add_typer(plan_app, name="plan")
+
+TIER_MARK = {"master": "M", "working": "W", "awareness": "a"}
+
+
+@plan_app.command("import")
+def plan_import(path: Path) -> None:
+    """Import a plan JSON file. Importing the same version again changes nothing."""
+    if not path.is_file():
+        fail(f"no such file: {path}")
+    with open_library() as lib:
+        try:
+            r = plans.import_plan(lib.conn, path)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    typer.echo(f"{r.status}: {r.months} months, {r.resources} assignments, {r.concepts} concepts")
+
+
+@plan_app.command("month")
+def plan_month(number: int) -> None:
+    """Show one month: goal, assignments, what each is linked to, and its concepts."""
+    with open_library() as lib:
+        try:
+            m = plans.month(lib.conn, number)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    typer.echo(f"Month {m['month']}: {m['title']}")
+    if m["goal"]:
+        typer.echo(f"  Goal: {m['goal']}")
+    for r in m["resources"]:
+        typer.echo(f"\n{r['slot']}  [{r['state']}]  {r['label']}")
+        if r["url"]:
+            typer.echo(f"  {r['url']}")
+        if r["route"]:
+            typer.echo(f"  first step: {r['route'].replace('_', ' ')}")
+        for link in r["links"]:
+            narrowed = f" at {link['anchor_id']}" if link["anchor_id"] else ""
+            typer.echo(f"  studied from: {link['title']} ({link['work_id']}){narrowed}")
+        for c in r["concepts"]:
+            done = f"  ({c['events']} logged)" if c["events"] else ""
+            typer.echo(f"    {TIER_MARK[c['tier']]} {c['id']}  {c['name']}{done}")
+    typer.echo("\nM = master, W = working knowledge, a = awareness")
+
+
+@plan_app.command("progress")
+def plan_progress() -> None:
+    """Concepts touched per month."""
+    with open_library() as lib:
+        try:
+            rows = plans.progress(lib.conn)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    for r in rows:
+        typer.echo(
+            f"M{r['month']:02d}  {r['touched'] or 0:>3}/{r['concepts']:<3} touched"
+            f"  ({r['master'] or 0} to master)  {r['title']}"
+        )
+
+
+@plan_app.command("find")
+def plan_find(text: str) -> None:
+    """Find concepts by name."""
+    with open_library() as lib:
+        try:
+            rows = plans.find_concepts(lib.conn, text)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    if not rows:
+        typer.echo("No matching concepts.")
+    for c in rows:
+        typer.echo(f"{c['id']}  {TIER_MARK[c['tier']]}  {c['name']}  ({c['slot']}: {c['label']})")
+
+
+@plan_app.command("link")
+def plan_link(
+    slot: str,
+    work: str,
+    anchor: Annotated[str | None, typer.Option(help="Narrow it to one exact passage")] = None,
+) -> None:
+    """Say which work you will study an assignment (e.g. M01-A) from."""
+    with open_library() as lib:
+        try:
+            typer.echo(plans.link(lib.conn, slot, work, anchor))
+        except plans.PlanError as exc:
+            fail(str(exc))
+
+
+@plan_app.command("log")
+def plan_log(
+    concept: str,
+    kind: Annotated[str, typer.Argument(help="read, practice or recall")],
+    result: Annotated[str | None, typer.Option(help="easy, ok, hard or failed")] = None,
+    note: str = "",
+    when: When = None,
+) -> None:
+    """Record that you read, practised or recalled a concept (e.g. M01-C03)."""
+    with open_library() as lib:
+        try:
+            typer.echo(
+                plans.log(lib.conn, concept, kind, result=result, note=note, occurred_at=when)
+            )
+        except plans.PlanError as exc:
+            fail(str(exc))
+
+
+# ---- safety -------------------------------------------------------------------------
+
+
+def _refuse_inside_library(lib: Library, dest: Path) -> None:
+    dest, root = dest.expanduser().resolve(), lib.home.resolve()
+    if dest == root or root in dest.parents:
+        fail("put backups outside the library folder, ideally on another disk")
+
+
+@app.command()
+def backup(dest: Path) -> None:
+    """Snapshot the library into DEST (an external drive or a synced folder)."""
+    with open_library() as lib:
+        _refuse_inside_library(lib, dest)
+        try:
+            snapshot = backups.backup(lib.conn, lib.blobs, dest)
+        except backups.BackupError as exc:
+            fail(str(exc))
+        manifest = backups.read_manifest(snapshot)
+    c = manifest["counts"]
+    typer.echo(f"snapshot {snapshot.name}: {c['work']} works, {c['entry']} journal entries,")
+    typer.echo(f"  {len(manifest['blobs'])} file(s) ({manifest['blobs_copied']} new) in {dest}")
+    last = backups.last_drill(dest)
+    if last is None:
+        typer.echo("No restore drill yet. Run: lib drill " + str(dest))
+
+
+@app.command("backups")
+def list_backups(dest: Path) -> None:
+    """List the complete snapshots in DEST and the last restore drill."""
+    found = backups.snapshots(dest)
+    if not found:
+        fail(f"no complete snapshots in {dest}")
+    for snap in found:
+        m = backups.read_manifest(snap)
+        c = m["counts"]
+        typer.echo(
+            f"{snap.name}  {display(m['created_at'])}  {c['work']} works,"
+            f" {c['entry']} entries, schema v{m['schema_version']}"
+        )
+    last = backups.last_drill(dest)
+    if last:
+        verdict = "passed" if last["ok"] else "FAILED"
+        typer.echo(f"last drill: {verdict} at {display(last['at'])} on {last['snapshot']}")
+
+
+@app.command("verify-backup")
+def verify_backup(
+    dest: Path,
+    snapshot: Annotated[str | None, typer.Option(help="Snapshot name; default: all")] = None,
+    quick: Annotated[bool, typer.Option(help="Check files exist without rehashing")] = False,
+) -> None:
+    """Check snapshots against their manifests. Changes nothing."""
+    found = backups.snapshots(dest)
+    if snapshot:
+        found = [s for s in found if s.name == snapshot]
+    if not found:
+        fail("no matching snapshots")
+    bad = 0
+    for snap in found:
+        check = backups.verify_snapshot(dest, snap, rehash=not quick)
+        typer.echo(f"{snap.name}: {'ok' if check.ok else 'PROBLEMS'}")
+        for problem in check.problems:
+            typer.echo(f"  {problem}")
+        bad += not check.ok
+    if bad:
+        raise typer.Exit(1)
+
+
+@app.command()
+def restore(
+    dest: Path,
+    target: Path,
+    snapshot: Annotated[str | None, typer.Option(help="Snapshot name; default: newest")] = None,
+) -> None:
+    """Restore a snapshot into TARGET, a new empty folder. Your library is not touched."""
+    snap = None
+    if snapshot:
+        matches = [s for s in backups.snapshots(dest) if s.name == snapshot]
+        if not matches:
+            fail(f"no snapshot named {snapshot}")
+        snap = matches[0]
+    try:
+        home = backups.restore(dest, target, snap)
+    except backups.BackupError as exc:
+        fail(str(exc))
+    typer.echo(f"restored into {home}")
+    typer.echo(f"to use it: set LIFELONG_HOME={home}")
+
+
+@app.command()
+def drill(dest: Path) -> None:
+    """Practise a restore: restore the newest snapshot to a temporary folder and check it."""
+    result = backups.drill(dest)
+    if not result["ok"]:
+        for problem in result["problems"]:
+            typer.secho(f"  {problem}", fg=typer.colors.RED, err=True)
+        fail(f"drill FAILED on {result.get('snapshot')}")
+    cites = ", ".join(f"{n} {s}" for s, n in sorted(result["citations"].items())) or "none"
+    typer.echo(f"drill passed on {result['snapshot']}")
+    typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
+
+
+@app.command()
+def check(quick: Annotated[bool, typer.Option(help="Skip rehashing files")] = False) -> None:
+    """Check the live library: database integrity and every stored file's hash."""
+    with open_library() as lib:
+        result = backups.Check()
+        backups.verify_database(lib.conn, result)
+        shas = [r[0] for r in lib.conn.execute("SELECT sha256 FROM blob")]
+        backups.verify_blobs(lib.blobs, shas, result, rehash=not quick)
+    for problem in result.problems:
+        typer.echo(f"  {problem}")
+    if not result.ok:
+        fail("the library has problems; restore from a backup or ask for help")
+    typer.echo(f"ok: database intact, {result.checked_blobs} file(s) checked")
 
 
 if __name__ == "__main__":  # pragma: no cover

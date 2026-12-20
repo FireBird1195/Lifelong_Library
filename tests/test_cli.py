@@ -68,3 +68,41 @@ def test_bad_quote_is_a_clear_error(tmp_path, monkeypatch, edition_a):
     result = runner.invoke(app, ["pin", edition, "2", "not on the page"])
     assert result.exit_code == 1
     assert "copy it exactly" in result.output
+
+
+def test_backup_commands(tmp_path, monkeypatch, edition_a):
+    home = tmp_path / "home"
+    drive = tmp_path / "drive"
+    monkeypatch.setenv("LIFELONG_HOME", str(home))
+    runner = CliRunner()
+    run(runner, "add", str(edition_a))
+    assert "1 works" in run(runner, "backup", str(drive))
+    assert "schema v" in run(runner, "backups", str(drive))
+    assert "ok" in run(runner, "verify-backup", str(drive))
+    assert "drill passed" in run(runner, "drill", str(drive))
+    assert "last drill: passed" in run(runner, "backups", str(drive))
+    assert "restored into" in run(runner, "restore", str(drive), str(tmp_path / "copy"))
+    assert "database intact, 1 file(s)" in run(runner, "check")
+
+    inside = runner.invoke(app, ["backup", str(home / "backups")])
+    assert inside.exit_code == 1
+    assert "outside the library" in inside.output
+
+
+def test_plan_commands(tmp_path, monkeypatch, edition_a):
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    runner = CliRunner()
+    sample = str(edition_a.parent / "plan-sample.json")
+    assert "imported: 2 months, 3 assignments, 6 concepts" in run(runner, "plan", "import", sample)
+    assert run(runner, "plan", "import", sample).startswith("reused")
+    work = last_word(run(runner, "add", str(edition_a)))
+    run(runner, "plan", "link", "M01-A", work)
+    run(runner, "plan", "log", "M01-C03", "practice", "--result", "hard")
+    month = run(runner, "plan", "month", "1")
+    assert "M01-A  [linked]" in month
+    assert "M01-B  [started]" in month
+    assert "(1 logged)" in month
+    assert "1/4" in run(runner, "plan", "progress")
+    assert "M01-C03" in run(runner, "plan", "find", "group by")
+    bad = runner.invoke(app, ["plan", "log", "M01-C03", "skim"])
+    assert bad.exit_code == 1

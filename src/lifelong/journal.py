@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from . import db as dbmod
-from .clock import offset_text, parse_moment, to_utc_text, utc_now
+from .clock import stored_moment, utc_now
 from .ids import new_id
 
 KINDS = ("thought", "belief", "decision", "review")
@@ -42,15 +42,6 @@ class Revision:
     recorded_at: str
     subject_entry_id: str | None = None
     links: list[tuple[str, str]] = field(default_factory=list)  # (anchor_id, relation)
-
-
-def _moment(occurred_at: datetime | str | None) -> tuple[str, str]:
-    """Return (UTC text, original offset). Defaults to now, in UTC."""
-    if occurred_at is None:
-        return utc_now(), "+00:00"
-    if isinstance(occurred_at, str):
-        occurred_at = parse_moment(occurred_at)
-    return to_utc_text(occurred_at), offset_text(occurred_at)
 
 
 def _check_links(links: list[tuple[str, str]]) -> None:
@@ -117,7 +108,9 @@ def add(
             "INSERT INTO entry (id, kind, subject_entry_id, created_at) VALUES (?, ?, ?, ?)",
             (entry_id, kind, subject_entry_id, utc_now()),
         )
-        _write_revision(conn, entry_id, 1, body, data or {}, _moment(occurred_at), links, author)
+        _write_revision(
+            conn, entry_id, 1, body, data or {}, stored_moment(occurred_at), links, author
+        )
     return entry_id
 
 
@@ -200,7 +193,7 @@ def revise(
         if occurred_at is None:  # same moment as before
             moment = (latest["occurred_at"], latest["occurred_tz"])
         else:
-            moment = _moment(occurred_at)
+            moment = stored_moment(occurred_at)
         return _write_revision(
             conn,
             entry_id,
@@ -300,7 +293,7 @@ def as_of(conn: sqlite3.Connection, moment: datetime | str) -> list[Revision]:
     Entries written after ``moment`` are left out, and so are revisions recorded after it.
     Entries deleted since are left out too: a deletion is a promise to stop showing them.
     """
-    when, _ = _moment(moment)
+    when, _ = stored_moment(moment)
     rows = conn.execute(
         _SELECT + " WHERE r.recorded_at <= ?"
         " AND r.revision = (SELECT max(r2.revision) FROM entry_revision r2"

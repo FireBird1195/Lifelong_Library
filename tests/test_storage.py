@@ -12,7 +12,8 @@ def test_migrations_run_once(tmp_path):
     path = tmp_path / "a.sqlite"
     conn = db.connect(path)
     names = [r["name"] for r in conn.execute("SELECT name FROM schema_migrations")]
-    assert names == ["0001_archive.sql"]
+    assert names == [name for _, name, _ in db._migration_files()]
+    assert names[0] == "0001_archive.sql"
     assert db.migrate(conn) == []  # second run applies nothing
     conn.close()
     assert db.migrate(db.connect(path)) == []
@@ -69,3 +70,18 @@ def test_blob_store_rejects_bad_hashes(tmp_path):
     store = BlobStore(tmp_path / "blobs")
     with pytest.raises(ValueError):
         store.path_for("../../etc/passwd")
+
+
+def test_older_library_is_upgraded(tmp_path, monkeypatch):
+    """A library made by an older version gets the new migrations, and keeps its data."""
+    every = db._migration_files()
+    monkeypatch.setattr(db, "_migration_files", lambda: every[:1])
+    conn = db.connect(tmp_path / "a.sqlite")
+    conn.execute("INSERT INTO work (id, title, kind, created_at) VALUES ('w1', 'Old', 'book', 'x')")
+    conn.close()
+
+    monkeypatch.setattr(db, "_migration_files", lambda: every)
+    conn = db.connect(tmp_path / "a.sqlite")
+    versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY 1")]
+    assert versions == [number for number, _, _ in every]
+    assert conn.execute("SELECT title FROM work").fetchone()[0] == "Old"

@@ -24,3 +24,8 @@ blobs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Your private plan and kit files, if you drop them in this folder
+plan.json
+plan.sqlite
+private/
