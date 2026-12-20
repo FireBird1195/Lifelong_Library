@@ -1,0 +1,65 @@
+{"id": "exact-row-number", "query": "ROW_NUMBER()", "kind": "exact", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "exact-dense-rank", "query": "DENSE_RANK()", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "exact-coalesce", "query": "COALESCE(discount, 0)", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "exact-log-n", "query": "O(log n)", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "exact-n-log-n", "query": "O(n log n)", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "exact-count-star", "query": "COUNT(*)", "kind": "exact", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "exact-is-null", "query": "IS NULL", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "exact-frame", "query": "ROWS BETWEEN 6 PRECEDING AND CURRENT ROW", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "exact-sunk-cost", "query": "sunk-cost", "kind": "exact", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 5}]}
+{"id": "exact-ten-percent", "query": "10% chance", "kind": "exact", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 4}]}
+{"id": "exact-sum-over", "query": "SUM(amount) OVER (ORDER BY day)", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "exact-having", "query": "HAVING", "kind": "exact", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "words-left-join", "query": "left join NULL", "kind": "words", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "words-grain", "query": "grain join", "kind": "words", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "words-tie-breaker", "query": "tie breaker", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "words-running-total", "query": "running total", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "words-seven-day", "query": "seven day window", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "words-averages", "query": "averages ignore NULL", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "words-index-writes", "query": "index writes", "kind": "words", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "words-table-scan", "query": "full table scan", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 7}]}
+{"id": "words-explain", "query": "EXPLAIN query", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 7}]}
+{"id": "words-base-rate", "query": "base rate", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 1}]}
+{"id": "words-restaurants", "query": "restaurants close", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 1}]}
+{"id": "words-opposing-view", "query": "opposing view", "kind": "words", "split": "holdout", "expect": [{"title": "Deciding Well", "file_page": 2}]}
+{"id": "words-premortem", "query": "premortem risks", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 3}]}
+{"id": "words-probability", "query": "probability outcome", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 4}]}
+{"id": "words-reversible", "query": "reversible irreversible", "kind": "words", "split": "holdout", "expect": [{"title": "Deciding Well", "file_page": 6}]}
+{"id": "words-luck", "query": "luck", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 7}]}
+{"id": "words-change-mind", "query": "change your mind", "kind": "words", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 2}]}
+{"id": "question-left-join", "query": "what does a left join keep?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "question-filter-groups", "query": "how do I filter groups after aggregation?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "question-averages", "query": "why do my averages look too good?", "kind": "question", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "question-repeatable", "query": "how can I make window function results repeatable?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "question-multiply", "query": "why did my join multiply rows?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "question-running-total", "query": "how do I compute a running total in SQL?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "question-index", "query": "when should I add an index?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "question-judge", "query": "how should I judge a decision that turned out badly?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 7}]}
+{"id": "question-keep-going", "query": "should I keep going because I already invested so much?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 5}]}
+{"id": "question-risks", "query": "how do I find the risks in a project before it starts?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 3}]}
+{"id": "question-undo", "query": "how fast should I make decisions I can undo?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 6}]}
+{"id": "question-agree", "query": "how do I avoid only seeing evidence that agrees with me?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 2}]}
+{"id": "meaning-good-money", "query": "throwing good money after bad", "kind": "meaning", "split": "holdout", "expect": [{"title": "Deciding Well", "file_page": 5}]}
+{"id": "meaning-flopped", "query": "imagine the plan already flopped", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 3}]}
+{"id": "meaning-long-shot", "query": "a bet with a small chance of a big payoff", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 4}]}
+{"id": "meaning-startups", "query": "most startups fail so be humble", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 1}]}
+{"id": "meaning-number-rows", "query": "number the rows in each group", "kind": "meaning", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "meaning-unknowns", "query": "unknown values make comparisons tricky", "kind": "meaning", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "meaning-lookups", "query": "speed up lookups on a big table", "kind": "meaning", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "meaning-grade", "query": "write down predictions and grade yourself later", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 7}]}
+{"id": "abstain-photosynthesis", "query": "photosynthesis", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "abstain-sourdough", "query": "how do I bake sourdough bread?", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "abstain-python", "query": "Python list comprehension", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "abstain-pandas", "query": "ROW_NUMBER in pandas", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: SQL words, wrong tool"}
+{"id": "abstain-pivot", "query": "PIVOT", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "abstain-interest", "query": "compound interest", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "abstain-weddings", "query": "premortem for weddings", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: a real topic, an absent case"}
+{"id": "abstain-lag", "query": "LAG() function", "kind": "abstain", "split": "holdout", "expect": [], "note": "near miss: a window function the book never mentions"}
+{"id": "words-raise-rates", "query": "raise your rates", "kind": "words", "split": "holdout", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "words-waiting-list", "query": "waiting list price", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "words-side-project", "query": "side project", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "question-free-work", "query": "should I work for free to get started?", "kind": "question", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "conflict-earn-money", "query": "earn money", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "Deciding Well says own and invest; Income First says sell skills and work more"}
+{"id": "conflict-invest", "query": "invest", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "invest early, or not until income is steady"}
+{"id": "conflict-hours", "query": "longer hours", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "wealth does not come from longer hours, or it does"}
+{"id": "conflict-how-to-earn", "query": "how do I earn more money?", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "a natural question about a disagreement; fails while questions fail"}
