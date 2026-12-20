@@ -51,8 +51,9 @@ def test_keyword_search_baseline(corpus):
     assert run.metrics["abstain"]["rate"] == 1.0  # never invent an answer
     assert run.metrics["skipped"] == 0
     assert run.metrics["latency_ms"]["p95"] is not None
+    assert kinds["conflict"]["hit@5"] >= 0.75  # both sides of a disagreement come back
     assert {"question", "meaning"} <= set(kinds)
-    assert run.config["chunker"] and run.config["works"] == 2
+    assert run.config["chunker"] and run.config["works"] == 3
 
 
 def test_runs_are_saved_and_permanent(corpus):
@@ -87,6 +88,15 @@ def test_runs_are_saved_and_permanent(corpus):
         ({"id": "a", "query": "x", "expect": [{"title": "T"}]}, "file_page or contains"),
         ({"id": "a", "query": "x", "expect": [{"title": "T", "file_page": 0}]}, "whole number"),
         ({"id": "a", "query": " ", "expect": []}, "missing query"),
+        (
+            {
+                "id": "a",
+                "query": "x",
+                "kind": "conflict",
+                "expect": [{"title": "T", "file_page": 1}, {"title": "T", "file_page": 2}],
+            },
+            "two different works",
+        ),
         ({"id": "a", "query": "x", "colour": "red"}, "unknown field"),
     ],
 )
@@ -132,7 +142,7 @@ def window_book(lib, edition_a):
 def test_a_question_survives_a_new_edition(lib, window_book, edition_b):
     """The answer is 'the page that says this', not 'page 2 of edition A'."""
     receipt, anchor = window_book
-    task = evals.add_task(lib.conn, "ROW_NUMBER()", anchor_id=anchor, kind="exact")
+    task = evals.add_task(lib.conn, "ROW_NUMBER()", anchor_ids=[anchor], kind="exact")
     assert task.expect[0].contains == QUOTE and task.expect[0].file_page is None
     first = evals.run(lib.conn, evals.library_tasks(lib.conn), split="all")
     assert first.results[0]["rank"] == 1 and first.results[0]["top"][0].endswith("p.2")
@@ -147,17 +157,17 @@ def test_questions_need_a_working_citation(lib, window_book):
     with pytest.raises(evals.EvalError, match="--anchor"):
         evals.add_task(lib.conn, "ranking rows")
     with pytest.raises(evals.EvalError, match="takes no --anchor"):
-        evals.add_task(lib.conn, "photosynthesis", anchor_id=anchor, kind="abstain")
+        evals.add_task(lib.conn, "photosynthesis", anchor_ids=[anchor], kind="abstain")
     with pytest.raises(evals.EvalError, match="unavailable"):
-        evals.add_task(lib.conn, "ranking rows", anchor_id="anc_missing")
-    evals.add_task(lib.conn, "ranking rows", anchor_id=anchor)
+        evals.add_task(lib.conn, "ranking rows", anchor_ids=["anc_missing"])
+    evals.add_task(lib.conn, "ranking rows", anchor_ids=[anchor])
     with pytest.raises(evals.EvalError, match="already asked"):
-        evals.add_task(lib.conn, "ranking rows", anchor_id=anchor)
+        evals.add_task(lib.conn, "ranking rows", anchor_ids=[anchor])
 
 
 def test_questions_are_retired_never_edited(lib, window_book):
     _, anchor = window_book
-    task = evals.add_task(lib.conn, "ranking rows", anchor_id=anchor)
+    task = evals.add_task(lib.conn, "ranking rows", anchor_ids=[anchor])
     with pytest.raises(sqlite3.DatabaseError, match="immutable"):
         lib.conn.execute("UPDATE eval_task SET query = 'other' WHERE id = ?", (task.id,))
     with pytest.raises(sqlite3.DatabaseError, match="permanent"):
@@ -167,18 +177,40 @@ def test_questions_are_retired_never_edited(lib, window_book):
     assert len(evals.library_tasks(lib.conn, include_retired=True)) == 1
     with pytest.raises(evals.EvalError, match="no open question"):
         evals.retire_task(lib.conn, task.id)
-    evals.add_task(lib.conn, "ranking rows", anchor_id=anchor)  # the corrected version
+    evals.add_task(lib.conn, "ranking rows", anchor_ids=[anchor])  # the corrected version
 
 
 def test_questions_about_deleted_books_are_skipped(lib, window_book):
     receipt, anchor = window_book
-    evals.add_task(lib.conn, "ROW_NUMBER()", anchor_id=anchor, kind="exact")
+    evals.add_task(lib.conn, "ROW_NUMBER()", anchor_ids=[anchor], kind="exact")
     evals.add_task(lib.conn, "photosynthesis", kind="abstain")
     lib.delete_work(receipt.work_id)
     run = evals.run(lib.conn, evals.library_tasks(lib.conn), split="all")
     assert run.metrics["skipped"] == 1
     assert run.metrics["overall"] == {"tasks": 0}
     assert run.metrics["abstain"] == {"tasks": 1, "rate": 1.0}
+
+
+def test_a_disagreement_counts_only_when_both_sides_are_found(corpus):
+    """Phase 4 must show both sides of a disagreement; search has to find both first."""
+
+    def pin(title, page, quote):
+        edition = corpus.conn.execute(
+            "SELECT e.id FROM edition e JOIN work w ON w.id = e.work_id WHERE w.title = ?",
+            (title,),
+        ).fetchone()[0]
+        return anchors.pin(corpus.conn, edition, page, quote)
+
+    own = pin("Deciding Well", 8, "Wealth comes from time and patience")
+    work = pin("Income First", 1, "More clients and more hours mean more income")
+    with pytest.raises(evals.EvalError, match="two different works"):
+        evals.add_task(corpus.conn, "longer hours", anchor_ids=[own], kind="conflict")
+    evals.add_task(corpus.conn, "longer hours", anchor_ids=[own, work], kind="conflict")
+    evals.add_task(corpus.conn, "patience", anchor_ids=[own, work], kind="conflict")
+    run = evals.run(corpus.conn, evals.library_tasks(corpus.conn), split="all")
+    both, one = run.results
+    assert both["sides"] == [2, 2] and both["rank"] == 1  # the two sides fill the top places
+    assert one["sides"] == [1, 2] and one["rank"] is None  # one side alone is a miss
 
 
 # ---- scoring and comparing ---------------------------------------------------------------

@@ -18,6 +18,7 @@ Each benchmark question has a **kind** and one or more acceptable answers:
 | `words` | Keywords, the way you type into a search box | `left join NULL` |
 | `question` | A natural question, using the book's words plus everyday ones | `what does a left join keep?` |
 | `meaning` | The idea, in different words from the book's | `throwing good money after bad` |
+| `conflict` | Two works that answer differently; **both** must be found | `earn money` |
 | `abstain` | Something your library does **not** contain | `photosynthesis` |
 
 For your own questions, the answer comes from a citation you pinned yourself:
@@ -50,8 +51,8 @@ found". Hit@1 = 1/4, Hit@5 = 2/4, Hit@10 = 3/4, MRR = (1 + 1/2 + 1/7 + 0) / 4 = 
 
 ## What the first run showed
 
-On the public corpus (two invented seven-page books, 57 questions), today's keyword
-search scores:
+On the public corpus (three short invented books, 65 questions), today's keyword search
+scores:
 
 | Kind | Hit@1 |
 | --- | --- |
@@ -59,6 +60,7 @@ search scores:
 | words | 1.00 |
 | question | 0.00 |
 | meaning | 0.00 |
+| conflict (both sides in the top 5) | 0.75 |
 | abstain (returned nothing) | 1.00 |
 
 The zero for natural questions is the useful finding. Keyword search requires **every**
@@ -66,6 +68,35 @@ word to appear, so "what does a left join keep?" fails because the page never sa
 Typing a question, the way most people search, finds nothing at all. Now that this is a
 number, a fix can be measured, and so can its cost: a looser search that answers questions
 must not start "finding" photosynthesis in a SQL book.
+
+## When sources disagree
+
+Two of the public books disagree on purpose. *Deciding Well* says money that lasts comes
+from owning things that grow and that wealth does not come from longer hours. *Income
+First* says sell a skill, work longer hours, and do not invest until income is steady.
+Neither is "the answer": which one fits depends on your situation, and that judgement is
+yours.
+
+So the library has a rule, recorded in decision 0008: **show a disagreement, never average
+it.** A blended answer ("balance investing and working") would sound wise and be cited to
+nobody, because neither book says it. The later answer phase must instead say that the
+sources disagree, give each position with its own citation, and leave the choice to you.
+
+An answer can only show a side it retrieved, so this starts in search. A `conflict`
+question names one page per side, and counts as found only when **every** side is in the
+results. Its rank counts from where the last side appeared, so with two sides, rank 1
+means "results 1 and 2 are the two sides". Finding one side and missing the other is a
+miss, because that is exactly the failure that makes one book look like the truth.
+
+Today, the three keyword conflict questions find both sides; the one phrased as a natural
+question ("how do I earn more money?") finds neither, for the same reason as other
+questions.
+
+To save a disagreement from your own books, pin one quote on each side:
+
+```
+lib eval add "should I pay off debt or invest?" --kind conflict --anchor anc_A --anchor anc_B
+```
 
 ## Overfitting, and the holdout
 
@@ -90,7 +121,8 @@ old runs stay comparable.
 
 * **Write your own questions as you study** (recommended). The public set proves the code
   works; only questions from your own books tell you whether search works *for you*. A
-  good target is 100, spread across the five kinds, with about 10 abstain questions.
+  good target is 100, spread across the kinds, with about 10 abstain questions and,
+  whenever two of your books disagree, a conflict question for it.
 * **Ask questions the way you really would.** If you would type a question, save a
   question, even though keyword search fails it today. The benchmark should measure your
   habits, not flatter the engine.

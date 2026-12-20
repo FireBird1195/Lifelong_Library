@@ -13,6 +13,10 @@ change is kept. The rules that make the number honest:
 * **Some questions have no answer.** "Abstain" questions ask about things your library
   does not contain. The right result is nothing. A search that always answers something
   is guessing, and you would cite the guess.
+* **When sources disagree, every side must be found.** A "conflict" question names two or
+  more works that answer it differently. It only counts as found when *every* side is in
+  the results, because an answer can only show a disagreement it retrieved. Blending two
+  opposite pages into one average answer is the failure this guards against.
 * **Tune on one part, check on another.** About one question in five is set aside as a
   *holdout*, chosen by a hash of its text so nobody picks it. Look at the dev part while
   you change things; run the holdout before you accept a change. If dev improves and
@@ -21,7 +25,9 @@ change is kept. The rules that make the number honest:
 
 Metrics (over the questions that have an answer):
 
-* **Hit@k:** the share of questions with a right page somewhere in the first k results.
+* **Hit@k:** the share of questions with a right page somewhere in the first k results
+  (for a conflict question, a right page for every side; with two sides, Hit@1 means
+  they are results 1 and 2).
   This is "success at k", not "recall": recall would need every right page to be known.
 * **MRR** (mean reciprocal rank): 1 if the first right page is result 1, 1/2 if it is
   result 2, ... 0 if it is not in the first 10. It rewards putting the answer on top.
@@ -43,7 +49,7 @@ from . import search as searching
 from .clock import utc_now
 from .ids import new_id
 
-KINDS = ("exact", "words", "question", "meaning", "abstain")
+KINDS = ("exact", "words", "question", "meaning", "conflict", "abstain")  # abstain stays last
 SPLITS = ("dev", "holdout")
 DEPTH = 10  # how many results each question looks at
 METRIC_NAMES = ("hit@1", "hit@5", "hit@10", "mrr")
@@ -147,7 +153,14 @@ def _task_from(raw: object, where: str) -> Task:
         raise EvalError(f"{where}: an abstain question has no expected answers")
     if kind != "abstain" and not expect:
         raise EvalError(f"{where}: give at least one expected answer")
+    if kind == "conflict" and len(_sides(expect)) < 2:
+        raise EvalError(f"{where}: a conflict question needs answers from two different works")
     return Task(task_id, query, kind, split, expect, raw.get("note", ""))
+
+
+def _sides(expect: list[Expect]) -> set[str]:
+    """The distinct works an answer list points at."""
+    return {e.work_id or f"title:{e.title}" for e in expect}
 
 
 def load_tasks(path: Path) -> list[Task]:
@@ -194,30 +207,37 @@ def add_task(
     conn: sqlite3.Connection,
     query: str,
     *,
-    anchor_id: str | None = None,
+    anchor_ids: list[str] | None = None,
     kind: str = "words",
     note: str = "",
 ) -> Task:
-    """Save a question. Its answer is the page your citation points at (any edition)."""
+    """Save a question. Its answer is the page each citation points at (any edition).
+
+    A conflict question takes one citation per side, from different works.
+    """
     query = query.strip()
+    anchor_ids = list(dict.fromkeys(anchor_ids or []))
     if not query:
         raise EvalError("the question is empty")
     if kind not in KINDS:
         raise EvalError(f"kind must be one of {', '.join(KINDS)}")
     expect: list[Expect] = []
     if kind == "abstain":
-        if anchor_id:
+        if anchor_ids:
             raise EvalError("an abstain question has no answer, so it takes no --anchor")
     else:
-        if not anchor_id:
+        if not anchor_ids:
             raise EvalError("give the citation that answers it: --anchor anc_...")
-        found = anchors.resolve(conn, anchor_id)
-        if found.status != "ok":
-            raise EvalError(f"citation {anchor_id} is {found.status}; pick one that opens")
-        work_id = conn.execute(
-            "SELECT work_id FROM edition WHERE id = ?", (found.edition_id,)
-        ).fetchone()[0]
-        expect = [Expect(work_id=work_id, contains=found.quote)]
+        for anchor_id in anchor_ids:
+            found = anchors.resolve(conn, anchor_id)
+            if found.status != "ok":
+                raise EvalError(f"citation {anchor_id} is {found.status}; pick one that opens")
+            work_id = conn.execute(
+                "SELECT work_id FROM edition WHERE id = ?", (found.edition_id,)
+            ).fetchone()[0]
+            expect.append(Expect(work_id=work_id, contains=found.quote))
+        if kind == "conflict" and len(_sides(expect)) < 2:
+            raise EvalError("a conflict question needs one --anchor in each of two different works")
     existing = conn.execute(
         "SELECT id FROM eval_task WHERE query = ? AND retired_at IS NULL", (query,)
     ).fetchone()
@@ -226,7 +246,7 @@ def add_task(
     task = Task(new_id("question"), query, kind, split_for(query), expect, note)
     with dbmod.Transaction(conn):
         conn.execute(
-            "INSERT INTO eval_task (id, query, kind, split, expect_json, anchor_id, note,"
+            "INSERT INTO eval_task (id, query, kind, split, expect_json, anchors_json, note,"
             " created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 task.id,
@@ -234,7 +254,7 @@ def add_task(
                 task.kind,
                 task.split,
                 json.dumps([e.to_json() for e in expect], sort_keys=True),
-                anchor_id,
+                json.dumps(anchor_ids),
                 note,
                 utc_now(),
             ),
@@ -295,13 +315,22 @@ def ask(conn: sqlite3.Connection, task: Task) -> dict:
     except searching.SearchError:
         hits = []
     ms = (time.perf_counter() - started) * 1000
-    rank = None
+    # For most questions, any right page will do: rank = where the first one came.
+    # For a conflict question, every side must be found. Its rank counts from where the
+    # last side came, so that 1 means "the sides fill the top places" (with two sides,
+    # results 1 and 2), and the same Hit@k and MRR apply.
+    needed = _sides(task.expect) if task.kind == "conflict" else {"any"}
+    found: dict[str, int] = {}
     for hit in hits:
         page = conn.execute("SELECT text FROM block WHERE id = ?", (hit.block_id,)).fetchone()
-        if any(is_right(hit, e, page["text"]) for e in task.expect):
-            rank = hit.rank
+        for e in task.expect:
+            side = (e.work_id or f"title:{e.title}") if task.kind == "conflict" else "any"
+            if side not in found and is_right(hit, e, page["text"]):
+                found[side] = hit.rank
+        if len(found) == len(needed):
             break
-    return {
+    rank = max(found.values()) - (len(needed) - 1) if len(found) == len(needed) else None
+    result = {
         "id": task.id,
         "query": task.query,
         "kind": task.kind,
@@ -313,6 +342,9 @@ def ask(conn: sqlite3.Connection, task: Task) -> dict:
         "ms": round(ms, 3),
         "top": [f"{h.title} p.{h.file_page}" for h in hits[:3]],
     }
+    if task.kind == "conflict":
+        result["sides"] = [len(found), len(needed)]
+    return result
 
 
 def _percentile(values: list[float], p: float) -> float | None:

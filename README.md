@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "96 passed"
+uv run pytest            # should end with "98 passed"
 uv run lib --help
 ```
 
@@ -205,7 +205,8 @@ The engine comes first; the experience for everyone comes last, on top of a prov
    study plan.
 2. **Search you can check** (in progress):
    * keyword search with exact-spelling checks (done);
-   * the benchmark (done), growing to about 100 of your own questions;
+   * the benchmark (done), growing to about 100 of your own questions, including cases
+     where your sources disagree;
    * hardening for size and bad files, from the tests in `docs/limits.md`: clean up after
      failed imports, plain errors for broken or encrypted files, a disk-space check before
      copying, a smaller database, backup retention, and a repeatable scale test;
@@ -215,7 +216,10 @@ The engine comes first; the experience for everyone comes last, on top of a prov
 3. **Meaning search:** local embeddings fused with keyword search, kept only if the
    benchmark says it helps.
 4. **Answers with evidence:** a model answers only from retrieved evidence and every claim
-   carries a citation the app verifies. Local by default; cloud only when you allow it.
+   carries a citation the app verifies. When sources disagree, the answer shows each
+   position with its own citations and never averages them into one
+   (`docs/decisions/0008-show-disagreement.md`); the benchmark's conflict questions check
+   it. Local by default; cloud only when you allow it.
 5. **Reflection:** decision reviews, spaced re-reading, and a read-only "council" of roles.
 6. **For everyone** (last): life questions as first-class records (problem, evidence,
    viewpoint, decision, review); a local browser app with a one-click Windows install; a

@@ -1,4 +1,4 @@
-"""Generate the public benchmark corpus: two short, invented books as PDFs.
+"""Generate the public benchmark corpus: three short, invented books as PDFs.
 
 The text is written for this project (no third-party content), so the corpus can live in
 a public repository and run in CI. Run from the repository root:
@@ -116,6 +116,38 @@ BOOKS = {
                 "Record the decision, what you expected, and a date to look back.\n"
                 "Judge the decision by what you knew then, not by luck afterwards.\n"
                 "A naive scorecard confuses good outcomes with good decisions.",
+            ),
+            (
+                "Earning and owning",
+                "To earn money that lasts, own things that grow: invest early in index funds.\n"
+                "Wealth comes from time and patience, not from working longer hours.\n"
+                "A high income spent in full builds nothing; keep a fixed share of every payment.",
+            ),
+        ],
+    ),
+    # This book disagrees with "Deciding Well" on purpose, so the benchmark can check that
+    # search finds both sides of a disagreement instead of only one.
+    "income-first.pdf": (
+        "Income First",
+        "Lifelong Library test corpus",
+        [
+            (
+                "Income before investing",
+                "To earn money, sell a skill people already pay for.\n"
+                "More clients and more hours mean more income, so work longer hours while young.\n"
+                "Do not invest until your income is steady; small savings grow too slowly.",
+            ),
+            (
+                "Raising your rates",
+                "Charge for results, not for time.\n"
+                "Raise your rates a little with each new client.\n"
+                "A waiting list is a sign that your price is too low.",
+            ),
+            (
+                "Side projects",
+                "Start a side project that can become a second income.\n"
+                "Ship something small every month and ask for payment early.\n"
+                "Free work teaches you little about what people value.",
             ),
         ],
     ),

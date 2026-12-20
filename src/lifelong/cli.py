@@ -462,17 +462,19 @@ def _print_metrics(metrics: dict) -> None:
 def eval_add(
     query: str,
     anchor: Annotated[
-        str | None, typer.Option(help="The citation that answers it (any edition counts)")
+        list[str] | None,
+        typer.Option(help="The citation that answers it; repeat once per side for a conflict"),
     ] = None,
     kind: Annotated[
-        str, typer.Option(help="exact, words, question, meaning, or abstain (no answer)")
+        str,
+        typer.Option(help="exact, words, question, meaning, conflict, or abstain (no answer)"),
     ] = "words",
     note: Annotated[str, typer.Option()] = "",
 ) -> None:
-    """Save a question for the benchmark, with the citation that answers it."""
+    """Save a question for the benchmark, with the citation(s) that answer it."""
     with open_library() as lib:
         try:
-            task = evals.add_task(lib.conn, query, anchor_id=anchor, kind=kind, note=note)
+            task = evals.add_task(lib.conn, query, anchor_ids=anchor, kind=kind, note=note)
         except evals.EvalError as exc:
             fail(str(exc))
     typer.echo(f"saved ({task.kind}, {task.split}) {task.id}")
@@ -539,6 +541,8 @@ def eval_run(
         typer.echo("missed:")
         for r in missed:
             got = ", ".join(r["top"]) or "nothing"
+            if "sides" in r:
+                got += f" (found {r['sides'][0]} of {r['sides'][1]} sides)"
             typer.echo(f"  {r['kind']:8} {r['query']}  -> {got}")
 
 

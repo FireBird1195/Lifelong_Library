@@ -55,3 +55,11 @@
 {"id": "abstain-interest", "query": "compound interest", "kind": "abstain", "split": "dev", "expect": []}
 {"id": "abstain-weddings", "query": "premortem for weddings", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: a real topic, an absent case"}
 {"id": "abstain-lag", "query": "LAG() function", "kind": "abstain", "split": "holdout", "expect": [], "note": "near miss: a window function the book never mentions"}
+{"id": "words-raise-rates", "query": "raise your rates", "kind": "words", "split": "holdout", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "words-waiting-list", "query": "waiting list price", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "words-side-project", "query": "side project", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "question-free-work", "query": "should I work for free to get started?", "kind": "question", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "conflict-earn-money", "query": "earn money", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "Deciding Well says own and invest; Income First says sell skills and work more"}
+{"id": "conflict-invest", "query": "invest", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "invest early, or not until income is steady"}
+{"id": "conflict-hours", "query": "longer hours", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "wealth does not come from longer hours, or it does"}
+{"id": "conflict-how-to-earn", "query": "how do I earn more money?", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "a natural question about a disagreement; fails while questions fail"}
