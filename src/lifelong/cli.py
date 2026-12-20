@@ -13,6 +13,7 @@ import typer
 from . import anchors, journal
 from . import backup as backups
 from . import plan as plans
+from . import search as searching
 from .archive import Library
 from .clock import display
 
@@ -147,6 +148,43 @@ def delete_work(work: str, reason: str = "") -> None:
         except KeyError as exc:
             fail(str(exc))
         typer.echo(f"deleted {work}")
+
+
+@app.command()
+def search(
+    query: str,
+    limit: Annotated[int, typer.Option(help="How many results to show")] = 10,
+    exact: Annotated[bool, typer.Option(help="Only pages with your exact spelling")] = False,
+) -> None:
+    """Search the current edition of every work. Exact spellings are listed first."""
+    with open_library() as lib:
+        try:
+            hits = searching.search(lib.conn, query, limit=limit, exact_only=exact)
+        except searching.SearchError as exc:
+            fail(str(exc))
+    if not hits:
+        typer.echo("No matches." + ("" if exact else " Check the spelling, or try fewer words."))
+        return
+    for hit in hits:
+        label = hit.edition_label or hit.edition_id
+        tag = "exact" if hit.exact else "words only, not this exact spelling"
+        typer.echo(f"{hit.rank}. {hit.title}, {label}, {hit.location}  [{tag}]")
+        typer.echo(f"   {hit.snippet}")
+        if hit.quote:
+            typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
+
+
+@app.command()
+def index(
+    rebuild: Annotated[bool, typer.Option(help="Throw the index away and rebuild it")] = False,
+) -> None:
+    """Bring the search index up to date (search does this for you automatically)."""
+    with open_library() as lib:
+        done = searching.rebuild(lib.conn) if rebuild else searching.sync(lib.conn)
+    typer.echo(
+        f"indexed {done['added']} edition(s), removed {done['dropped']},"
+        f" {done['passages']} passages written"
+    )
 
 
 # ---- the journal ----------------------------------------------------------------------

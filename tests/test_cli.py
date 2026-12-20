@@ -106,3 +106,20 @@ def test_plan_commands(tmp_path, monkeypatch, edition_a):
     assert "M01-C03" in run(runner, "plan", "find", "group by")
     bad = runner.invoke(app, ["plan", "log", "M01-C03", "skim"])
     assert bad.exit_code == 1
+
+
+def test_search_commands(tmp_path, monkeypatch, edition_a, edition_b):
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    runner = CliRunner()
+    work = last_word(run(runner, "add", str(edition_a), "--label", "A"))
+    run(runner, "add", str(edition_b), "--work", work, "--label", "B")
+    out = run(runner, "search", "ROW_NUMBER()")
+    assert out.startswith("1. ")
+    assert "file page 3  [exact]" in out
+    assert "words only" in out
+    assert f'3 "{QUOTE}"' in out  # a ready-to-run pin command
+    assert "words only" not in run(runner, "search", "ROW_NUMBER()", "--exact")
+    assert "No matches" in run(runner, "search", "zebra")
+    assert "removed 0" in run(runner, "index", "--rebuild")
+    empty = runner.invoke(app, ["search", "()"])
+    assert empty.exit_code == 1
