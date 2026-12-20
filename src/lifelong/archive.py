@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import catalogue
 from . import db as dbmod
 from .blobs import BlobStore
 from .clock import utc_now
@@ -155,6 +156,7 @@ class Library:
                 (edition_id, work_id, sha, label, source_url, privacy, now),
             )
             rendition_id = self._write_rendition(conn, edition_id, parsed, now)
+            self._record_facts(conn, work_id, edition_id, path, parsed, title, author)
             conn.execute(
                 "INSERT INTO active_rendition (work_id, edition_id, rendition_id, activated_at)"
                 " VALUES (?, ?, ?, ?) ON CONFLICT (work_id) DO UPDATE SET"
@@ -173,6 +175,35 @@ class Library:
             pages_without_text=parsed.report.get("pages_without_text", []),
             restricted=parsed.report.get("opened_with_restrictions", False),
         )
+
+    @staticmethod
+    def _record_facts(conn, work_id, edition_id, path, parsed, title, author) -> None:
+        """Say where the title, author and years came from (see catalogue.py)."""
+        known = catalogue.current(conn, work_id)
+        if "title" not in known:
+            if title:
+                catalogue.record(conn, work_id, "title", title, source="owner")
+            elif parsed.title:
+                catalogue.record(conn, work_id, "title", parsed.title, source="file")
+            else:  # the file name is only a guess at the title
+                catalogue.record(conn, work_id, "title", path.stem, source="guess")
+        if "author" not in known:
+            if author:
+                catalogue.record(conn, work_id, "author", author, source="owner")
+            elif parsed.author:
+                catalogue.record(conn, work_id, "author", parsed.author, source="file")
+        first, this_edition = catalogue.guess_years(parsed.blocks)
+        if first and "first_published" not in known:
+            catalogue.record(conn, work_id, "first_published", first, source="guess")
+        if this_edition:
+            catalogue.record(
+                conn,
+                work_id,
+                "edition_published",
+                this_edition,
+                source="guess",
+                edition_id=edition_id,
+            )
 
     def _check_space(self, path: Path) -> None:
         needed = path.stat().st_size * SPACE_FACTOR + SPACE_MARGIN
