@@ -15,6 +15,9 @@ PREFIXES = {
     "anchor": "anc",
     "entry": "ent",
     "revision": "rev",
+    "plan": "pln",
+    "link": "lnk",
+    "event": "evt",
 }
 
 

@@ -12,6 +12,7 @@ import typer
 
 from . import anchors, journal
 from . import backup as backups
+from . import plan as plans
 from .archive import Library
 from .clock import display
 
@@ -275,6 +276,114 @@ def delete_entry(entry: str, reason: str = "") -> None:
         except KeyError as exc:
             fail(str(exc))
         typer.echo(f"deleted {entry}")
+
+
+# ---- the study plan -------------------------------------------------------------------
+
+plan_app = typer.Typer(no_args_is_help=True, help="Your study plan: import, link, log, review.")
+app.add_typer(plan_app, name="plan")
+
+TIER_MARK = {"master": "M", "working": "W", "awareness": "a"}
+
+
+@plan_app.command("import")
+def plan_import(path: Path) -> None:
+    """Import a plan JSON file. Importing the same version again changes nothing."""
+    if not path.is_file():
+        fail(f"no such file: {path}")
+    with open_library() as lib:
+        try:
+            r = plans.import_plan(lib.conn, path)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    typer.echo(f"{r.status}: {r.months} months, {r.resources} assignments, {r.concepts} concepts")
+
+
+@plan_app.command("month")
+def plan_month(number: int) -> None:
+    """Show one month: goal, assignments, what each is linked to, and its concepts."""
+    with open_library() as lib:
+        try:
+            m = plans.month(lib.conn, number)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    typer.echo(f"Month {m['month']}: {m['title']}")
+    if m["goal"]:
+        typer.echo(f"  Goal: {m['goal']}")
+    for r in m["resources"]:
+        typer.echo(f"\n{r['slot']}  [{r['state']}]  {r['label']}")
+        if r["url"]:
+            typer.echo(f"  {r['url']}")
+        if r["route"]:
+            typer.echo(f"  first step: {r['route'].replace('_', ' ')}")
+        for link in r["links"]:
+            narrowed = f" at {link['anchor_id']}" if link["anchor_id"] else ""
+            typer.echo(f"  studied from: {link['title']} ({link['work_id']}){narrowed}")
+        for c in r["concepts"]:
+            done = f"  ({c['events']} logged)" if c["events"] else ""
+            typer.echo(f"    {TIER_MARK[c['tier']]} {c['id']}  {c['name']}{done}")
+    typer.echo("\nM = master, W = working knowledge, a = awareness")
+
+
+@plan_app.command("progress")
+def plan_progress() -> None:
+    """Concepts touched per month."""
+    with open_library() as lib:
+        try:
+            rows = plans.progress(lib.conn)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    for r in rows:
+        typer.echo(
+            f"M{r['month']:02d}  {r['touched'] or 0:>3}/{r['concepts']:<3} touched"
+            f"  ({r['master'] or 0} to master)  {r['title']}"
+        )
+
+
+@plan_app.command("find")
+def plan_find(text: str) -> None:
+    """Find concepts by name."""
+    with open_library() as lib:
+        try:
+            rows = plans.find_concepts(lib.conn, text)
+        except plans.PlanError as exc:
+            fail(str(exc))
+    if not rows:
+        typer.echo("No matching concepts.")
+    for c in rows:
+        typer.echo(f"{c['id']}  {TIER_MARK[c['tier']]}  {c['name']}  ({c['slot']}: {c['label']})")
+
+
+@plan_app.command("link")
+def plan_link(
+    slot: str,
+    work: str,
+    anchor: Annotated[str | None, typer.Option(help="Narrow it to one exact passage")] = None,
+) -> None:
+    """Say which work you will study an assignment (e.g. M01-A) from."""
+    with open_library() as lib:
+        try:
+            typer.echo(plans.link(lib.conn, slot, work, anchor))
+        except plans.PlanError as exc:
+            fail(str(exc))
+
+
+@plan_app.command("log")
+def plan_log(
+    concept: str,
+    kind: Annotated[str, typer.Argument(help="read, practice or recall")],
+    result: Annotated[str | None, typer.Option(help="easy, ok, hard or failed")] = None,
+    note: str = "",
+    when: When = None,
+) -> None:
+    """Record that you read, practised or recalled a concept (e.g. M01-C03)."""
+    with open_library() as lib:
+        try:
+            typer.echo(
+                plans.log(lib.conn, concept, kind, result=result, note=note, occurred_at=when)
+            )
+        except plans.PlanError as exc:
+            fail(str(exc))
 
 
 # ---- safety -------------------------------------------------------------------------

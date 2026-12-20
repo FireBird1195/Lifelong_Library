@@ -40,7 +40,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "47 passed"
+uv run pytest            # should end with "63 passed"
 uv run lib --help
 ```
 
@@ -94,6 +94,16 @@ anchor=$(uv run lib pin "$edA" 2 "Use ROW_NUMBER() to assign one position to eac
 uv run lib open "$anchor"
 ```
 
+### Your study plan
+
+```powershell
+uv run lib plan import "C:\path\to\plan.json"   # your private plan; never committed
+uv run lib plan month 1
+uv run lib plan link M01-A wrk_...               # study this assignment from this work
+uv run lib plan log M01-C03 practice --result hard
+uv run lib plan progress
+```
+
 ### Backups
 
 Back up to a folder on another disk, and practise restoring:
@@ -121,6 +131,7 @@ src/lifelong/
   archive.py     idempotent, all-or-nothing import of works and editions
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
+  plan.py        the study plan: snapshots, links to works, study events
   journal.py     append-only thoughts, beliefs, decisions and reviews
   cli.py         the `lib` command
 docs/
@@ -143,7 +154,8 @@ The data model, in one line each:
 
 ## Roadmap
 
-1. **Archive and journal** (this phase): import, cite, write, review, back up.
+1. **Archive and journal** (this phase): import, cite, write, review, back up, and
+   import the study plan.
 2. **Search you can check:** FTS5 keyword search with exact-phrase checks, a local web
    viewer that opens the cited page, transcripts, and a 100-question benchmark.
 3. **Meaning search:** local embeddings fused with keyword search, kept only if the

@@ -1,0 +1,110 @@
+{
+ "manifest": {
+  "source": "sample_plan.md",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+  "months": 2,
+  "resource_slots": 3,
+  "concepts": 6
+ },
+ "months": [
+  {
+   "month": 1,
+   "title": "SQL foundations",
+   "line": 10,
+   "goal": "Answer medium SQL questions without notes.",
+   "career": "Practise one interview question a day."
+  },
+  {
+   "month": 2,
+   "title": "Python for analysis",
+   "line": 40,
+   "goal": "Clean and chart a public dataset.",
+   "career": ""
+  }
+ ],
+ "resources": [
+  {
+   "slot": "M01-A",
+   "month": 1,
+   "letter": "A",
+   "label": "Window functions (sample book)",
+   "url": "https://example.org/window-functions",
+   "line": 12,
+   "route": "select_edition",
+   "evidence_state": "planned",
+   "access": "unverified"
+  },
+  {
+   "slot": "M01-B",
+   "month": 1,
+   "letter": "B",
+   "label": "SQL practice set",
+   "url": "https://example.org/practice",
+   "line": 20,
+   "route": "review_homepage",
+   "evidence_state": "planned",
+   "access": "unverified"
+  },
+  {
+   "slot": "M02-A",
+   "month": 2,
+   "letter": "A",
+   "label": "Pandas basics",
+   "url": "https://example.org/pandas",
+   "line": 42,
+   "route": "review_specific_item",
+   "evidence_state": "planned",
+   "access": "unverified"
+  }
+ ],
+ "concepts": [
+  {
+   "id": "M01-C01",
+   "slot": "M01-A",
+   "position": 1,
+   "name": "ROW_NUMBER and tie breakers",
+   "tier": "master",
+   "line": 13
+  },
+  {
+   "id": "M01-C02",
+   "slot": "M01-A",
+   "position": 2,
+   "name": "Running totals with window frames",
+   "tier": "working",
+   "line": 14
+  },
+  {
+   "id": "M01-C03",
+   "slot": "M01-B",
+   "position": 1,
+   "name": "Joins, aggregates and GROUP BY",
+   "tier": "master",
+   "line": 21
+  },
+  {
+   "id": "M01-C04",
+   "slot": "M01-B",
+   "position": 2,
+   "name": "100% of NULL handling",
+   "tier": "awareness",
+   "line": 22
+  },
+  {
+   "id": "M02-C01",
+   "slot": "M02-A",
+   "position": 1,
+   "name": "Indexing and selecting",
+   "tier": "master",
+   "line": 43
+  },
+  {
+   "id": "M02-C02",
+   "slot": "M02-A",
+   "position": 2,
+   "name": "Group by and aggregate",
+   "tier": "working",
+   "line": 44
+  }
+ ]
+}

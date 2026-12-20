@@ -12,3 +12,4 @@ answer them before opening the answers.
 | 04 | [Durable citations](04-durable-citations.md) | `anchors.py` |
 | 05 | [The append-only journal](05-append-only-journal.md) | `journal.py`, `clock.py` |
 | 06 | [Backups you can trust](06-backups-you-can-trust.md) | `backup.py` |
+| 07 | [Plan versus evidence](07-plan-versus-evidence.md) | `plan.py`, `migrations/0002_plan.sql` |

@@ -42,6 +42,15 @@ def parse_moment(text: str) -> datetime:
     return moment
 
 
+def stored_moment(occurred_at: "datetime | str | None") -> tuple[str, str]:
+    """(UTC text, original offset) for a user-given time. Defaults to now, in UTC."""
+    if occurred_at is None:
+        return utc_now(), "+00:00"
+    if isinstance(occurred_at, str):
+        occurred_at = parse_moment(occurred_at)
+    return to_utc_text(occurred_at), offset_text(occurred_at)
+
+
 def display(utc_text: str, offset: str = IST_OFFSET) -> str:
     """Show a stored UTC time in a given offset, e.g. '2026-12-20 15:45 +05:30'."""
     moment = parse_moment(utc_text)
