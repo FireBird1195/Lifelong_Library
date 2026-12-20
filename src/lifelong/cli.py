@@ -11,10 +11,11 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, quality, views
+from . import anchors, catalogue, journal, quality, views, voices
 from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
+from . import privacy as privacy_rules
 from . import search as searching
 from .archive import Library, NotEnoughSpace
 from .clock import display
@@ -53,6 +54,10 @@ When = Annotated[
 Cites = Annotated[
     list[str] | None,
     typer.Option("--cites", help="An anchor ID, optionally :supports|disputes|applies|inspired"),
+]
+Privacy = Annotated[
+    str | None,
+    typer.Option(help="private (default), sensitive (no model reads it), or cloud_permitted"),
 ]
 
 
@@ -114,16 +119,37 @@ def editions(work: str) -> None:
             )
 
 
+VoiceOption = Annotated[
+    str | None,
+    typer.Option(help="Whose view it is: " + ", ".join(voices.VOICES)),
+]
+
+
 @app.command()
-def pin(edition: str, page: int, quote: str) -> None:
+def pin(edition: str, page: int, quote: str, voice: VoiceOption = None) -> None:
     """Save a citation: an exact quote from one page of one edition."""
+    if voice is not None and voice not in voices.VOICES:
+        fail(f"unknown voice {voice!r}; use one of {', '.join(voices.VOICES)}")
     with open_library() as lib:
         try:
             anchor_id = anchors.pin(lib.conn, edition, page, quote)
         except anchors.QuoteError as exc:
             fail(str(exc))
+        if voice:
+            voices.set_voice(lib.conn, anchor_id, voice)
         warn_if_garbled(_anchor_page(lib, anchor_id))
         typer.echo(anchor_id)
+
+
+@app.command()
+def voice(anchor: str, value: str) -> None:
+    """Say whose view a citation is: author, opposing, reported, character, hypothetical."""
+    with open_library() as lib:
+        try:
+            voices.set_voice(lib.conn, anchor, value)
+        except voices.VoiceError as exc:
+            fail(str(exc))
+    typer.echo(f"{anchor}: {voices.VOICES[value]}")
 
 
 GARBLED = "the text of this page looks garbled ({}), perhaps a poor scan: check the quote, and\n"
@@ -177,12 +203,19 @@ def open_anchor(anchor: str) -> None:
             ).fetchone()[0]
             when = catalogue.dates(lib.conn, work_id, found.edition_id).label()
             warn_if_garbled(_anchor_page(lib, anchor))
+            said = voices.voice_of(lib.conn, anchor)
     if found.status != "ok":
         fail(f"{found.status}: {found.reason}")
     title = f"{found.work_title} ({when})" if when else found.work_title
     typer.echo(f"{title}, {found.edition_label or found.edition_id}, {found.location}")
     before, quote, after = map(_one_line, (found.prefix, found.quote, found.suffix))
     typer.echo(f"  ...{before} [{quote}] {after}...")
+    if said:
+        typer.echo(f"  voice: {said.describe()}")
+    else:
+        typer.echo(
+            f"  voice: not set, so do not assume it is the author's view (lib voice {anchor} ...)"
+        )
     if not found.is_current_edition:
         typer.echo("  (this is an older edition; search now uses a newer one)")
 
@@ -353,19 +386,26 @@ def index(
 
 
 @app.command()
-def think(text: str, when: When = None, cites: Cites = None) -> None:
+def think(text: str, when: When = None, cites: Cites = None, privacy: Privacy = None) -> None:
     """Write down a thought."""
     with open_library() as lib:
-        typer.echo(journal.think(lib.conn, text, occurred_at=when, links=parse_links(cites)))
+        typer.echo(_write(lib, "thought", text, when, cites, privacy))
 
 
 @app.command()
-def believe(text: str, when: When = None, cites: Cites = None) -> None:
+def believe(text: str, when: When = None, cites: Cites = None, privacy: Privacy = None) -> None:
     """Write down something you now believe."""
     with open_library() as lib:
-        typer.echo(
-            journal.add(lib.conn, "belief", text, occurred_at=when, links=parse_links(cites))
+        typer.echo(_write(lib, "belief", text, when, cites, privacy))
+
+
+def _write(lib: Library, kind: str, text: str, when, cites, privacy) -> str:
+    try:
+        return journal.add(
+            lib.conn, kind, text, occurred_at=when, links=parse_links(cites), privacy=privacy
         )
+    except ValueError as exc:
+        fail(str(exc))
 
 
 @app.command()
@@ -379,11 +419,12 @@ def decide(
     ] = None,
     when: When = None,
     cites: Cites = None,
+    privacy: Privacy = None,
 ) -> None:
     """Record a decision and what you expect from it."""
     with open_library() as lib:
-        typer.echo(
-            journal.decide(
+        try:
+            entry_id = journal.decide(
                 lib.conn,
                 text,
                 options=option,
@@ -392,8 +433,11 @@ def decide(
                 review_after=review_after,
                 occurred_at=when,
                 links=parse_links(cites),
+                privacy=privacy,
             )
-        )
+        except ValueError as exc:
+            fail(str(exc))
+        typer.echo(entry_id)
 
 
 @app.command()
@@ -423,31 +467,50 @@ def revise(entry: str, text: str, when: When = None, cites: Cites = None) -> Non
             fail(str(exc))
 
 
-def _print_revision(rev: journal.Revision, *, header: bool = True) -> None:
+def _print_revision(lib: Library, rev: journal.Revision, *, header: bool = True) -> None:
     if header:
-        typer.echo(f"{rev.entry_id}  {rev.kind}  {display(rev.occurred_at, rev.occurred_tz)}")
+        level = privacy_rules.level_of(lib.conn, rev.entry_id)
+        tag = "" if level == privacy_rules.DEFAULT else f"  [{level}]"
+        typer.echo(f"{rev.entry_id}  {rev.kind}  {display(rev.occurred_at, rev.occurred_tz)}{tag}")
     by = " by a model, not by you" if rev.author == "model" else ""
     typer.echo(f"  v{rev.revision} (written {display(rev.recorded_at)}{by}): {rev.body}")
     for key, value in rev.data.items():
         if value:
             typer.echo(f"    {key}: {value}")
     for anchor_id, relation in rev.links:
-        typer.echo(f"    {relation} {anchor_id}")
+        said = voices.voice_of(lib.conn, anchor_id)
+        note = f"  ({voices.VOICES[said.value]})" if said else ""
+        typer.echo(f"    {relation} {anchor_id}{note}")
 
 
 @app.command()
 def show(entry: str) -> None:
-    """Show every version of one entry, and any reviews of it."""
+    """Show every version of one entry, its privacy, and any reviews of it."""
     with open_library() as lib:
         revisions = journal.history(lib.conn, entry)
         if not revisions:
             fail(f"no entry {entry} (or it was deleted)")
-        _print_revision(revisions[0])
+        _print_revision(lib, revisions[0])
         for rev in revisions[1:]:
-            _print_revision(rev, header=False)
+            _print_revision(lib, rev, header=False)
+        level = privacy_rules.level_of(lib.conn, entry)
+        typer.echo(f"  privacy: {level}: {privacy_rules.ENTRY_LEVELS[level]}")
+        for change in privacy_rules.changes(lib.conn, entry):
+            typer.echo(f"    set to {change.level} on {display(change.recorded_at)}")
         for rev in journal.reviews_of(lib.conn, entry):
             typer.echo("  review:")
-            _print_revision(rev)
+            _print_revision(lib, rev)
+
+
+@app.command("privacy")
+def set_privacy(entry: str, level: str) -> None:
+    """Set a journal entry's privacy: private, sensitive or cloud_permitted."""
+    with open_library() as lib:
+        try:
+            privacy_rules.set_level(lib.conn, entry, level)
+        except (ValueError, KeyError) as exc:
+            fail(str(exc).strip("'\""))
+    typer.echo(f"{entry} is now {level}: {privacy_rules.ENTRY_LEVELS[level]}")
 
 
 @app.command("journal")
@@ -465,7 +528,7 @@ def list_journal(
         if not rows:
             typer.echo("Nothing here yet.")
         for rev in rows:
-            _print_revision(rev)
+            _print_revision(lib, rev)
 
 
 @app.command("delete-entry")

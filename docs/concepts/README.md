@@ -18,3 +18,4 @@ answer them before opening the answers.
 | 10 | [Failing safely on bad files](10-failing-safely.md) | `parsers/pdf.py`, `archive.py`, `tests/test_import_hardening.py` |
 | 11 | [Dates, and who says so](11-dates-and-who-says-so.md) | `catalogue.py`, `migrations/0006_catalogue.sql` |
 | 12 | [Results you can trust](12-results-you-can-trust.md) | `search.py`, `quality.py`, `tests/test_results.py` |
+| 13 | [Whose view, and who may read it](13-voice-and-privacy.md) | `voices.py`, `privacy.py`, `migrations/0008_voice_and_privacy.sql` |
