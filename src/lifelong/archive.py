@@ -11,7 +11,9 @@ import twice is harmless. The order of steps matters:
 
 import hashlib
 import json
+import shutil
 import sqlite3
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,14 +39,41 @@ class Receipt:
     sha256: str
     pages: int
     pages_without_text: list[int] = field(default_factory=list)
+    restricted: bool = False  # encrypted only against printing or copying; opened normally
 
     def summary(self) -> str:
         line = (
             f"{self.status:8} {Path(self.path).name}: {self.pages} pages, edition {self.edition_id}"
         )
         if self.pages_without_text:
-            line += f" (no text on pages {', '.join(map(str, self.pages_without_text))})"
+            line += f" (no text on pages {page_ranges(self.pages_without_text)})"
+        if self.restricted:
+            line += " (copy/print-restricted PDF, opened without a password)"
         return line
+
+
+def page_ranges(pages: list[int]) -> str:
+    """[1, 2, 3, 5, 7, 8] -> '1-3, 5, 7-8'."""
+    parts, run = [], []
+    for page in sorted(pages):
+        if run and page != run[-1] + 1:
+            parts.append(str(run[0]) if len(run) == 1 else f"{run[0]}-{run[-1]}")
+            run = []
+        run.append(page)
+    if run:
+        parts.append(str(run[0]) if len(run) == 1 else f"{run[0]}-{run[-1]}")
+    return ", ".join(parts)
+
+
+class NotEnoughSpace(OSError):
+    """The disk does not have room for the file and its index."""
+
+
+# Room needed beyond the file itself: its copy in the blob store, plus the database and
+# index growth, which the scale probe measured at about 4 times the text (docs/limits.md).
+SPACE_FACTOR = 2
+SPACE_MARGIN = 50 * 1024 * 1024
+ORPHAN_MIN_AGE_S = 3600  # an import in progress may hold an unrecorded file for a while
 
 
 class Library:
@@ -85,13 +114,18 @@ class Library:
             raise ValueError(f"no parser for {suffix or 'files without an extension'} yet")
         media_type, parse = PARSERS[suffix]
 
-        sha, size, _ = self.blobs.put(path)
+        self._check_space(path)
+        sha, size, new = self.blobs.put(path)
 
         reused = self._existing_edition(sha, work_id)
         if reused is not None:
             return self._receipt_for(path, reused, status="reused")
 
-        parsed: ParseResult = parse(self.blobs.path_for(sha))
+        try:
+            parsed: ParseResult = parse(self.blobs.path_for(sha))
+        except BaseException:
+            self._forget_unrecorded(sha, new)  # a refused file leaves nothing behind
+            raise
         now = utc_now()
         with dbmod.Transaction(self.conn) as conn:
             conn.execute(
@@ -137,7 +171,51 @@ class Library:
             sha256=sha,
             pages=parsed.report.get("pages", len(parsed.blocks)),
             pages_without_text=parsed.report.get("pages_without_text", []),
+            restricted=parsed.report.get("opened_with_restrictions", False),
         )
+
+    def _check_space(self, path: Path) -> None:
+        needed = path.stat().st_size * SPACE_FACTOR + SPACE_MARGIN
+        free = shutil.disk_usage(self.home).free
+        if free < needed:
+            raise NotEnoughSpace(
+                f"not enough free disk space: {free // 2**20} MB free, about"
+                f" {needed // 2**20} MB needed to import {path.name}"
+            )
+
+    def _forget_unrecorded(self, sha: str, newly_stored: bool) -> None:
+        if not newly_stored:
+            return
+        if self.conn.execute("SELECT 1 FROM blob WHERE sha256 = ?", (sha,)).fetchone() is None:
+            self.blobs.path_for(sha).unlink(missing_ok=True)
+
+    # ---- housekeeping ------------------------------------------------------------------
+
+    def unrecorded_files(self, min_age_s: int = ORPHAN_MIN_AGE_S) -> list[Path]:
+        """Files in the store that no record refers to, left by an import that crashed.
+
+        Files younger than ``min_age_s`` are skipped: an import running right now copies
+        its file before it records it.
+        """
+        recorded = {r[0] for r in self.conn.execute("SELECT sha256 FROM blob")}
+        cutoff = time.time() - min_age_s
+        found = [
+            p
+            for p in self.blobs.root.glob("??/*")
+            if p.name not in recorded and p.stat().st_mtime < cutoff
+        ]
+        staging = self.blobs.root / "_staging"
+        if staging.is_dir():
+            found += [p for p in staging.iterdir() if p.stat().st_mtime < cutoff]
+        return sorted(found)
+
+    def clean(self, min_age_s: int = ORPHAN_MIN_AGE_S) -> list[Path]:
+        """Remove files no record refers to. Recorded files are never touched."""
+        removed = []
+        for path in self.unrecorded_files(min_age_s):
+            path.unlink(missing_ok=True)
+            removed.append(path)
+        return removed
 
     def _existing_edition(self, sha: str, work_id: str | None) -> sqlite3.Row | None:
         """Same bytes, same evidence: find an edition that already holds this file."""
@@ -160,6 +238,7 @@ class Library:
             sha256=edition["blob_sha256"],
             pages=report.get("pages", 0),
             pages_without_text=report.get("pages_without_text", []),
+            restricted=report.get("opened_with_restrictions", False),
         )
 
     @staticmethod

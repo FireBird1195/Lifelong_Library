@@ -16,7 +16,7 @@ from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
 from . import search as searching
-from .archive import Library
+from .archive import Library, NotEnoughSpace
 from .clock import display
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__)
@@ -83,7 +83,7 @@ def add(
             receipt = lib.add_file(
                 path, work_id=work, title=title, author=author, label=label, kind=kind
             )
-        except (ValueError, KeyError, PermissionError) as exc:
+        except (ValueError, KeyError, PermissionError, NotEnoughSpace) as exc:
             fail(str(exc))
         typer.echo(receipt.summary())
         typer.echo(f"work {receipt.work_id}")
@@ -177,6 +177,8 @@ def search(
     for hit in hits:
         label = hit.edition_label or hit.edition_id
         tag = "exact" if hit.exact else "words only, not this exact spelling"
+        if hit.front_matter:
+            tag += "; copyright or contents page"
         typer.echo(f"{hit.rank}. {hit.title}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
         if hit.quote:
@@ -737,11 +739,26 @@ def check(quick: Annotated[bool, typer.Option(help="Skip rehashing files")] = Fa
         backups.verify_database(lib.conn, result)
         shas = [r[0] for r in lib.conn.execute("SELECT sha256 FROM blob")]
         backups.verify_blobs(lib.blobs, shas, result, rehash=not quick)
+        leftovers = lib.unrecorded_files()
     for problem in result.problems:
         typer.echo(f"  {problem}")
     if not result.ok:
         fail("the library has problems; restore from a backup or ask for help")
     typer.echo(f"ok: database intact, {result.checked_blobs} file(s) checked")
+    if leftovers:
+        size = sum(p.stat().st_size for p in leftovers) // 2**20
+        typer.echo(
+            f"note: {len(leftovers)} file(s) ({size} MB) left by imports that did not finish."
+            " Nothing refers to them. Remove them with: lib clean"
+        )
+
+
+@app.command()
+def clean() -> None:
+    """Remove files left by imports that did not finish. Recorded files are never touched."""
+    with open_library() as lib:
+        removed = lib.clean()
+    typer.echo(f"removed {len(removed)} unrecorded file(s)")
 
 
 if __name__ == "__main__":  # pragma: no cover

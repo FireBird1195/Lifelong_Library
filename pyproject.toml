@@ -5,7 +5,7 @@ description = "A private, local-first record of what you read, thought and decid
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pypdf>=6.0",
+    "pypdf[crypto]>=6.0",  # crypto: open AES-encrypted PDFs that need no password
     "typer>=0.12",
 ]
 
