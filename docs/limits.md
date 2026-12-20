@@ -37,6 +37,7 @@ not there).
 | 3,000 | 10 | 25 MB | 0.2 s | 0.7 ms | 8 ms |
 | 30,000 | 100 | 245 MB | 2.5 s | 4.4 ms | 52 ms |
 | 300,000 | 1,000 | 2.4 GB | 33 s | 32 ms | 546 ms |
+| 1,000,000 | 3,334 | 8.1 GB | 94 s | 116 ms | 1.8 s |
 
 What this means:
 
@@ -46,7 +47,7 @@ What this means:
   pages, far beyond what was tested.
 * **Search time grows in step with the library.** Ranking looks at every passage that
   contains the words, so the slowest searches (very common words) grow linearly: about
-  half a second at 1,000 books. That is fine for a personal library and not for 30
+  half a second at 1,000 books and 1.8 seconds at 3,334 books. That is fine for a personal library and not for 30
   million pages. Fixes, in order of cost: skip very common words, search in shards, or
   move to an engine that stops early (Tantivy). The benchmark's latency numbers will show
   when it is needed.
