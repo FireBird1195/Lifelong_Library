@@ -82,6 +82,10 @@ it.** A blended answer ("balance investing and working") would sound wise and be
 nobody, because neither book says it. The later answer phase must instead say that the
 sources disagree, give each position with its own citation, and leave the choice to you.
 
+The answer phase will show the positions **side by side**, one column per source, each
+with its quotes and citations, and with neither styled as the winner. You can see the
+retrieval half today with `lib search "earn money" --side-by-side`.
+
 An answer can only show a side it retrieved, so this starts in search. A `conflict`
 question names one page per side, and counts as found only when **every** side is in the
 results. Its rank counts from where the last side appeared, so with two sides, rank 1

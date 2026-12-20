@@ -31,6 +31,22 @@ Option 3, as a hard requirement for the answer phase (Phase 4):
 * What decides between the positions is left to the owner, and their decision can be
   recorded in the journal with both sides cited.
 
+How it is shown: **side by side**, one column per position, so the two can be read
+against each other at a glance:
+
+* Each column has the position in one plain sentence, the exact quotes that support it,
+  and their citations (work, edition, page), each one openable.
+* Columns are in a fixed order (by source), not in the order the model prefers, and look
+  the same: neither side is styled as the winner.
+* Points the sources agree on go in one line above the columns, so the columns hold only
+  the disagreement. If the sources say what the disagreement depends on (your income, your
+  age, your risk), that goes in a line below.
+* On a narrow screen the columns stack, each keeping its heading.
+
+The search command already does the retrieval half today: `lib search "..." --side-by-side`
+puts the best page from each work in columns, with a pin command for each, and says that
+the library does not pick a winner.
+
 It is tested from now on, in two layers:
 
 1. **Retrieval (Phase 2, now):** `conflict` benchmark questions name one page per side and

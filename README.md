@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "98 passed"
+uv run pytest            # should end with "103 passed"
 uv run lib --help
 ```
 
@@ -106,6 +106,7 @@ uv run lib open "$anchor"
 ```powershell
 uv run lib search "ROW_NUMBER()"            # exact spellings first, marked [exact]
 uv run lib search "tie breaker" --exact     # only pages with that exact text
+uv run lib search "earn money" --side-by-side   # the best page from each book, in columns
 ```
 
 Each exact hit prints a ready-made `lib pin` command, so a search result becomes a
@@ -175,6 +176,7 @@ src/lifelong/
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
   evaluate.py    the benchmark: known-answer questions, Hit@k, MRR, saved runs
+  views.py       plain-text layouts, such as sources side by side
   journal.py     append-only thoughts, beliefs, decisions and reviews
   cli.py         the `lib` command
 docs/

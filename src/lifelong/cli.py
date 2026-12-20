@@ -5,12 +5,13 @@ Every command prints IDs you can paste into the next command.
 """
 
 import os
+import shutil
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from . import anchors, journal
+from . import anchors, journal, views
 from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
@@ -156,13 +157,20 @@ def search(
     query: str,
     limit: Annotated[int, typer.Option(help="How many results to show")] = 10,
     exact: Annotated[bool, typer.Option(help="Only pages with your exact spelling")] = False,
+    side_by_side: Annotated[
+        bool, typer.Option(help="The best page from each work, in columns, to compare")
+    ] = False,
 ) -> None:
     """Search the current edition of every work. Exact spellings are listed first."""
     with open_library() as lib:
         try:
-            hits = searching.search(lib.conn, query, limit=limit, exact_only=exact)
+            wanted = max(limit, 50) if side_by_side else limit
+            hits = searching.search(lib.conn, query, limit=wanted, exact_only=exact)
         except searching.SearchError as exc:
             fail(str(exc))
+        if hits and side_by_side:
+            _print_side_by_side(lib, hits)
+            return
     if not hits:
         typer.echo("No matches." + ("" if exact else " Check the spelling, or try fewer words."))
         return
@@ -173,6 +181,29 @@ def search(
         typer.echo(f"   {hit.snippet}")
         if hit.quote:
             typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
+
+
+def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
+    best = views.best_per_work(hits)
+    if len(best) < 2:
+        typer.echo(f"Only one work matches ({best[0].title}), so there is nothing to compare.")
+    else:
+        typer.echo(f"{len(best)} works, side by side. Read them and judge for yourself;")
+        typer.echo("the library shows what each source says and does not pick a winner.")
+    typer.echo("")
+    columns = []
+    for i, h in enumerate(best, start=1):
+        page = lib.conn.execute("SELECT text FROM block WHERE id = ?", (h.block_id,)).fetchone()
+        label = f", {h.edition_label}" if h.edition_label else ""
+        body = views.excerpt(page["text"], h.quote) or h.snippet
+        columns.append((f"[{i}] {h.title}{label}, {h.location}", body))
+    width = shutil.get_terminal_size((100, 24)).columns
+    for line in views.side_by_side(columns, width):
+        typer.echo(line)
+    typer.echo("")
+    for i, h in enumerate(best, start=1):
+        if h.quote:
+            typer.echo(f'[{i}] pin: lib pin {h.edition_id} {h.file_page} "{h.quote}"')
 
 
 @app.command()
