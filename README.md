@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "103 passed"
+uv run pytest            # should end with "107 passed"
 uv run lib --help
 ```
 

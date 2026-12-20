@@ -100,3 +100,63 @@ def test_deleted_source_makes_citation_unavailable(lib, two_editions):
 
 def test_unknown_anchor_is_unavailable(lib):
     assert anchors.resolve(lib.conn, "anc_missing").status == "unavailable"
+
+
+@pytest.fixture
+def tabbed_book(lib, tmp_path, monkeypatch):
+    """A book whose PDF extracts with a tab between every word, as some real books do."""
+    from lifelong import archive
+    from lifelong.parsers import ParsedBlock, ParseResult
+
+    page = (
+        "Let\tme\ttell\tyou\tabout\ta\tproblem.\nSave\tmoney\tfirst.\nSave\tmoney\tlater.\n"
+        "It won\u2019t take long.\n"
+    )
+
+    def parse(_path):
+        return ParseResult("fake", "0", {}, [ParsedBlock(1, "page", page, 1)], title="Tabs")
+
+    monkeypatch.setitem(archive.PARSERS, ".txt", ("text/plain", parse))
+    source = tmp_path / "tabs.txt"
+    source.write_text("any bytes", encoding="utf-8")
+    return lib.add_file(source), page
+
+
+def test_quotes_can_be_typed_with_ordinary_spaces(lib, tabbed_book):
+    receipt, page = tabbed_book
+    anchor = anchors.pin(lib.conn, receipt.edition_id, 1, "Let me tell you  about a problem.")
+    found = anchors.resolve(lib.conn, anchor)
+    assert found.status == "ok"
+    assert found.quote == "Let\tme\ttell\tyou\tabout\ta\tproblem."  # the page's own characters
+    assert page.startswith(found.quote)
+
+
+def test_flexible_spacing_still_needs_the_same_words(lib, tabbed_book):
+    receipt, _ = tabbed_book
+    with pytest.raises(anchors.QuoteError, match="not on page"):
+        anchors.pin(lib.conn, receipt.edition_id, 1, "let me tell you about a problem.")  # case
+    with pytest.raises(anchors.QuoteError, match="not on page"):
+        anchors.pin(lib.conn, receipt.edition_id, 1, "Let me tell you about a puzzle.")  # a word
+    with pytest.raises(anchors.QuoteError, match="2 times"):
+        anchors.pin(lib.conn, receipt.edition_id, 1, "Save money")
+
+
+def test_search_offers_a_quote_with_plain_spaces(lib, tabbed_book):
+    from lifelong import search as searching
+
+    receipt, _ = tabbed_book
+    hit = searching.search(lib.conn, "problem")[0]
+    assert hit.quote == "Let me tell you about a problem."
+    assert (
+        anchors.resolve(lib.conn, anchors.pin(lib.conn, receipt.edition_id, 1, hit.quote)).status
+        == "ok"
+    )
+
+
+def test_straight_and_curly_quotes_match(lib, tabbed_book):
+    from lifelong import search as searching
+
+    receipt, _ = tabbed_book
+    anchor = anchors.pin(lib.conn, receipt.edition_id, 1, "It won't take long.")
+    assert anchors.resolve(lib.conn, anchor).quote == "It won\u2019t take long."
+    assert searching.search(lib.conn, "won't")[0].exact

@@ -34,6 +34,23 @@ Every open re-checks from scratch:
 It never "helpfully" finds a similar sentence elsewhere. A wrong citation that looks
 right is worse than an honest failure.
 
+## Typing a quote: invisible differences do not count
+
+Testing with real books showed a problem: one book's PDF puts a **tab** between every
+word, so a quote typed with ordinary spaces was "not on the page", although it looked
+identical on screen. Books also use curly apostrophes (`won’t`) where keyboards type
+straight ones (`won't`).
+
+So `pin` matches what you *type* loosely and stores what the page *says* exactly:
+
+* any run of spaces, tabs or line breaks matches wherever you typed a space;
+* straight and curly quotes and apostrophes match each other;
+* every letter, digit, capital and other punctuation mark must still match.
+
+The anchor stores the page's own characters (tabs, curly quotes and all), so the database
+check that the quote sits at its offsets stays exact. Search prints its suggested quote
+with plain spaces, ready to copy.
+
 ## Pages: file page versus printed page
 
 "File page 2" is the second page in the PDF file. The number printed on the paper may be
