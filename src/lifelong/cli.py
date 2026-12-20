@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from . import anchors, journal
+from . import backup as backups
 from .archive import Library
 from .clock import display
 
@@ -274,6 +275,124 @@ def delete_entry(entry: str, reason: str = "") -> None:
         except KeyError as exc:
             fail(str(exc))
         typer.echo(f"deleted {entry}")
+
+
+# ---- safety -------------------------------------------------------------------------
+
+
+def _refuse_inside_library(lib: Library, dest: Path) -> None:
+    dest, root = dest.expanduser().resolve(), lib.home.resolve()
+    if dest == root or root in dest.parents:
+        fail("put backups outside the library folder, ideally on another disk")
+
+
+@app.command()
+def backup(dest: Path) -> None:
+    """Snapshot the library into DEST (an external drive or a synced folder)."""
+    with open_library() as lib:
+        _refuse_inside_library(lib, dest)
+        try:
+            snapshot = backups.backup(lib.conn, lib.blobs, dest)
+        except backups.BackupError as exc:
+            fail(str(exc))
+        manifest = backups.read_manifest(snapshot)
+    c = manifest["counts"]
+    typer.echo(f"snapshot {snapshot.name}: {c['work']} works, {c['entry']} journal entries,")
+    typer.echo(f"  {len(manifest['blobs'])} file(s) ({manifest['blobs_copied']} new) in {dest}")
+    last = backups.last_drill(dest)
+    if last is None:
+        typer.echo("No restore drill yet. Run: lib drill " + str(dest))
+
+
+@app.command("backups")
+def list_backups(dest: Path) -> None:
+    """List the complete snapshots in DEST and the last restore drill."""
+    found = backups.snapshots(dest)
+    if not found:
+        fail(f"no complete snapshots in {dest}")
+    for snap in found:
+        m = backups.read_manifest(snap)
+        c = m["counts"]
+        typer.echo(
+            f"{snap.name}  {display(m['created_at'])}  {c['work']} works,"
+            f" {c['entry']} entries, schema v{m['schema_version']}"
+        )
+    last = backups.last_drill(dest)
+    if last:
+        verdict = "passed" if last["ok"] else "FAILED"
+        typer.echo(f"last drill: {verdict} at {display(last['at'])} on {last['snapshot']}")
+
+
+@app.command("verify-backup")
+def verify_backup(
+    dest: Path,
+    snapshot: Annotated[str | None, typer.Option(help="Snapshot name; default: all")] = None,
+    quick: Annotated[bool, typer.Option(help="Check files exist without rehashing")] = False,
+) -> None:
+    """Check snapshots against their manifests. Changes nothing."""
+    found = backups.snapshots(dest)
+    if snapshot:
+        found = [s for s in found if s.name == snapshot]
+    if not found:
+        fail("no matching snapshots")
+    bad = 0
+    for snap in found:
+        check = backups.verify_snapshot(dest, snap, rehash=not quick)
+        typer.echo(f"{snap.name}: {'ok' if check.ok else 'PROBLEMS'}")
+        for problem in check.problems:
+            typer.echo(f"  {problem}")
+        bad += not check.ok
+    if bad:
+        raise typer.Exit(1)
+
+
+@app.command()
+def restore(
+    dest: Path,
+    target: Path,
+    snapshot: Annotated[str | None, typer.Option(help="Snapshot name; default: newest")] = None,
+) -> None:
+    """Restore a snapshot into TARGET, a new empty folder. Your library is not touched."""
+    snap = None
+    if snapshot:
+        matches = [s for s in backups.snapshots(dest) if s.name == snapshot]
+        if not matches:
+            fail(f"no snapshot named {snapshot}")
+        snap = matches[0]
+    try:
+        home = backups.restore(dest, target, snap)
+    except backups.BackupError as exc:
+        fail(str(exc))
+    typer.echo(f"restored into {home}")
+    typer.echo(f"to use it: set LIFELONG_HOME={home}")
+
+
+@app.command()
+def drill(dest: Path) -> None:
+    """Practise a restore: restore the newest snapshot to a temporary folder and check it."""
+    result = backups.drill(dest)
+    if not result["ok"]:
+        for problem in result["problems"]:
+            typer.secho(f"  {problem}", fg=typer.colors.RED, err=True)
+        fail(f"drill FAILED on {result.get('snapshot')}")
+    cites = ", ".join(f"{n} {s}" for s, n in sorted(result["citations"].items())) or "none"
+    typer.echo(f"drill passed on {result['snapshot']}")
+    typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
+
+
+@app.command()
+def check(quick: Annotated[bool, typer.Option(help="Skip rehashing files")] = False) -> None:
+    """Check the live library: database integrity and every stored file's hash."""
+    with open_library() as lib:
+        result = backups.Check()
+        backups.verify_database(lib.conn, result)
+        shas = [r[0] for r in lib.conn.execute("SELECT sha256 FROM blob")]
+        backups.verify_blobs(lib.blobs, shas, result, rehash=not quick)
+    for problem in result.problems:
+        typer.echo(f"  {problem}")
+    if not result.ok:
+        fail("the library has problems; restore from a backup or ask for help")
+    typer.echo(f"ok: database intact, {result.checked_blobs} file(s) checked")
 
 
 if __name__ == "__main__":  # pragma: no cover

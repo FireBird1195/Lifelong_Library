@@ -40,7 +40,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "35 passed"
+uv run pytest            # should end with "47 passed"
 uv run lib --help
 ```
 
@@ -94,6 +94,19 @@ anchor=$(uv run lib pin "$edA" 2 "Use ROW_NUMBER() to assign one position to eac
 uv run lib open "$anchor"
 ```
 
+### Backups
+
+Back up to a folder on another disk, and practise restoring:
+
+```powershell
+uv run lib backup E:\LifelongBackup     # a consistent snapshot; files are copied once
+uv run lib drill E:\LifelongBackup      # restore to a temp folder and check everything
+uv run lib backups E:\LifelongBackup    # list snapshots and the last drill result
+uv run lib restore E:\LifelongBackup $HOME\LibraryRestored   # never overwrites
+```
+
+See `docs/concepts/06-backups-you-can-trust.md` for why each step exists.
+
 Your real library lives in `~/LibraryData` (on Windows, `C:\Users\<you>\LibraryData`)
 unless you set `LIFELONG_HOME`. It is never committed.
 
@@ -107,6 +120,7 @@ src/lifelong/
   parsers/       turn bytes into ordered blocks (pypdf today, one block per page)
   archive.py     idempotent, all-or-nothing import of works and editions
   anchors.py     pin and verify exact-quote citations
+  backup.py      snapshots, verification, restore and restore drills
   journal.py     append-only thoughts, beliefs, decisions and reviews
   cli.py         the `lib` command
 docs/
@@ -129,7 +143,7 @@ The data model, in one line each:
 
 ## Roadmap
 
-1. **Archive and journal** (this phase): import, cite, write, review. Backups next.
+1. **Archive and journal** (this phase): import, cite, write, review, back up.
 2. **Search you can check:** FTS5 keyword search with exact-phrase checks, a local web
    viewer that opens the cited page, transcripts, and a 100-question benchmark.
 3. **Meaning search:** local embeddings fused with keyword search, kept only if the
