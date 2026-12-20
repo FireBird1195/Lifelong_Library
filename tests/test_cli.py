@@ -1,0 +1,70 @@
+"""A smoke test of the whole flow through the command line."""
+
+from typer.testing import CliRunner
+
+from lifelong.cli import app
+
+QUOTE = "Use ROW_NUMBER() to assign one position to each row."
+
+
+def run(runner, *args):
+    result = runner.invoke(app, list(args))
+    assert result.exit_code == 0, result.output
+    return result.output.strip()
+
+
+def last_word(output: str) -> str:
+    return output.split()[-1]
+
+
+def test_whole_flow(tmp_path, monkeypatch, edition_a, edition_b):
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    runner = CliRunner()
+    assert "Library ready" in run(runner, "init")
+
+    work = last_word(
+        run(runner, "add", str(edition_a), "--title", "Window functions", "--label", "A")
+    )
+    run(runner, "add", str(edition_b), "--work", work, "--label", "B")
+    assert "2 edition(s)" in run(runner, "works")
+
+    edition_a_id = run(runner, "editions", work).splitlines()[0].split()[0]
+    anchor = run(runner, "pin", edition_a_id, "2", QUOTE)
+    opened = run(runner, "open", anchor)
+    assert "file page 2" in opened
+    assert "older edition" in opened
+
+    thought = run(runner, "think", "Always add a tie breaker", "--cites", f"{anchor}:applies")
+    run(runner, "revise", thought, "Always add a unique tie breaker")
+    shown = run(runner, "show", thought)
+    assert "v1" in shown and "v2" in shown and "applies" not in shown.split("v2")[1]
+
+    decision = run(
+        runner,
+        "decide",
+        "Learn SQL windows first",
+        "--option",
+        "SQL",
+        "--option",
+        "Pandas",
+        "--chosen",
+        "SQL",
+    )
+    run(runner, "review", decision, "Good call", "--outcome", "as expected")
+    assert "review:" in run(runner, "show", decision)
+
+    run(runner, "delete-work", work)
+    result = runner.invoke(app, ["open", anchor])
+    assert result.exit_code == 1
+    assert "unavailable" in result.output
+
+
+def test_bad_quote_is_a_clear_error(tmp_path, monkeypatch, edition_a):
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    runner = CliRunner()
+    run(runner, "add", str(edition_a))
+    work = run(runner, "works").split()[0]
+    edition = run(runner, "editions", work).split()[0]
+    result = runner.invoke(app, ["pin", edition, "2", "not on the page"])
+    assert result.exit_code == 1
+    assert "copy it exactly" in result.output
