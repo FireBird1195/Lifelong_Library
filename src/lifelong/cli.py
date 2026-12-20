@@ -5,13 +5,15 @@ Every command prints IDs you can paste into the next command.
 """
 
 import os
+import shutil
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from . import anchors, journal
+from . import anchors, journal, views
 from . import backup as backups
+from . import evaluate as evals
 from . import plan as plans
 from . import search as searching
 from .archive import Library
@@ -155,13 +157,20 @@ def search(
     query: str,
     limit: Annotated[int, typer.Option(help="How many results to show")] = 10,
     exact: Annotated[bool, typer.Option(help="Only pages with your exact spelling")] = False,
+    side_by_side: Annotated[
+        bool, typer.Option(help="The best page from each work, in columns, to compare")
+    ] = False,
 ) -> None:
     """Search the current edition of every work. Exact spellings are listed first."""
     with open_library() as lib:
         try:
-            hits = searching.search(lib.conn, query, limit=limit, exact_only=exact)
+            wanted = max(limit, 50) if side_by_side else limit
+            hits = searching.search(lib.conn, query, limit=wanted, exact_only=exact)
         except searching.SearchError as exc:
             fail(str(exc))
+        if hits and side_by_side:
+            _print_side_by_side(lib, hits)
+            return
     if not hits:
         typer.echo("No matches." + ("" if exact else " Check the spelling, or try fewer words."))
         return
@@ -172,6 +181,29 @@ def search(
         typer.echo(f"   {hit.snippet}")
         if hit.quote:
             typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
+
+
+def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
+    best = views.best_per_work(hits)
+    if len(best) < 2:
+        typer.echo(f"Only one work matches ({best[0].title}), so there is nothing to compare.")
+    else:
+        typer.echo(f"{len(best)} works, side by side. Read them and judge for yourself;")
+        typer.echo("the library shows what each source says and does not pick a winner.")
+    typer.echo("")
+    columns = []
+    for i, h in enumerate(best, start=1):
+        page = lib.conn.execute("SELECT text FROM block WHERE id = ?", (h.block_id,)).fetchone()
+        label = f", {h.edition_label}" if h.edition_label else ""
+        body = views.excerpt(page["text"], h.quote) or h.snippet
+        columns.append((f"[{i}] {h.title}{label}, {h.location}", body))
+    width = shutil.get_terminal_size((100, 24)).columns
+    for line in views.side_by_side(columns, width):
+        typer.echo(line)
+    typer.echo("")
+    for i, h in enumerate(best, start=1):
+        if h.quote:
+            typer.echo(f'[{i}] pin: lib pin {h.edition_id} {h.file_page} "{h.quote}"')
 
 
 @app.command()
@@ -422,6 +454,176 @@ def plan_log(
             )
         except plans.PlanError as exc:
             fail(str(exc))
+
+
+# ---- the benchmark --------------------------------------------------------------------
+
+eval_app = typer.Typer(
+    no_args_is_help=True, help="Measure search with questions whose answers you know."
+)
+app.add_typer(eval_app, name="eval")
+
+
+def _num(value: float | None) -> str:
+    return "-" if value is None else f"{value:.3f}"
+
+
+def _print_metrics(metrics: dict) -> None:
+    overall = metrics["overall"]
+    typer.echo(f"{'':12} {'tasks':>5} {'hit@1':>6} {'hit@5':>6} {'hit@10':>6} {'MRR':>6}")
+    groups = [("overall", overall), *metrics["by_kind"].items()]
+    for name, m in groups:
+        if m.get("tasks"):
+            typer.echo(
+                f"{name:12} {m['tasks']:>5} {_num(m['hit@1']):>6} {_num(m['hit@5']):>6}"
+                f" {_num(m['hit@10']):>6} {_num(m['mrr']):>6}"
+            )
+    abstain = metrics["abstain"]
+    if abstain["tasks"]:
+        typer.echo(
+            f"{'abstain':12} {abstain['tasks']:>5}  returned nothing: {_num(abstain['rate'])}"
+        )
+    lat = metrics["latency_ms"]
+    typer.echo(f"latency      p50 {lat['p50']} ms, p95 {lat['p95']} ms")
+    if metrics["skipped"]:
+        typer.echo(f"skipped      {metrics['skipped']} (their books were deleted)")
+
+
+@eval_app.command("add")
+def eval_add(
+    query: str,
+    anchor: Annotated[
+        list[str] | None,
+        typer.Option(help="The citation that answers it; repeat once per side for a conflict"),
+    ] = None,
+    kind: Annotated[
+        str,
+        typer.Option(help="exact, words, question, meaning, conflict, or abstain (no answer)"),
+    ] = "words",
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Save a question for the benchmark, with the citation(s) that answer it."""
+    with open_library() as lib:
+        try:
+            task = evals.add_task(lib.conn, query, anchor_ids=anchor, kind=kind, note=note)
+        except evals.EvalError as exc:
+            fail(str(exc))
+    typer.echo(f"saved ({task.kind}, {task.split}) {task.id}")
+
+
+@eval_app.command("list")
+def eval_list(
+    retired: Annotated[bool, typer.Option(help="Include retired questions")] = False,
+) -> None:
+    """List your saved questions."""
+    with open_library() as lib:
+        tasks = evals.library_tasks(lib.conn, include_retired=retired)
+    if not tasks:
+        fail('no questions yet. Pin a quote, then: lib eval add "your question" --anchor anc_...')
+    for t in tasks:
+        typer.echo(f"{t.id}  {t.kind:8} {t.split:7} {t.query}")
+    typer.echo(f"{len(tasks)} question(s)")
+
+
+@eval_app.command("retire")
+def eval_retire(question: str) -> None:
+    """Retire a question (it stays on record; add a corrected one if needed)."""
+    with open_library() as lib:
+        try:
+            evals.retire_task(lib.conn, question)
+        except evals.EvalError as exc:
+            fail(str(exc))
+    typer.echo(f"retired {question}")
+
+
+@eval_app.command("run")
+def eval_run(
+    tasks: Annotated[
+        Path | None, typer.Option(help="A JSON Lines task file; default: your saved questions")
+    ] = None,
+    split: Annotated[str, typer.Option(help="dev (default), holdout, or all")] = "dev",
+) -> None:
+    """Ask every question, score the answers, and save the run."""
+    with open_library() as lib:
+        try:
+            if tasks is None:
+                chosen, source = evals.library_tasks(lib.conn), "library"
+                if not chosen:
+                    fail('no questions yet. Pin a quote, then: lib eval add "..." --anchor anc_...')
+            else:
+                if not tasks.is_file():
+                    fail(f"no such file: {tasks}")
+                chosen, source = evals.load_tasks(tasks), tasks.name
+            result = evals.run(lib.conn, chosen, source=source, split=split)
+        except evals.EvalError as exc:
+            fail(str(exc))
+    typer.echo(f"run {result.id} ({source}, {split})")
+    _print_metrics(result.metrics)
+    if split == "holdout":
+        typer.echo("holdout: numbers only, so you are not tempted to tune on these questions")
+        return
+    missed = [
+        r
+        for r in result.results
+        if r["status"] == "scored"
+        and ((r["kind"] == "abstain" and r["hits"]) or (r["kind"] != "abstain" and not r["rank"]))
+    ]
+    if missed:
+        typer.echo("missed:")
+        for r in missed:
+            got = ", ".join(r["top"]) or "nothing"
+            if "sides" in r:
+                got += f" (found {r['sides'][0]} of {r['sides'][1]} sides)"
+            typer.echo(f"  {r['kind']:8} {r['query']}  -> {got}")
+
+
+@eval_app.command("runs")
+def eval_runs() -> None:
+    """List saved runs, oldest first."""
+    with open_library() as lib:
+        found = evals.runs(lib.conn)
+    if not found:
+        fail("no runs yet: lib eval run")
+    for r in found:
+        m = r.metrics["overall"]
+        typer.echo(
+            f"{r.id}  {display(r.started_at)}  {r.source} ({r.split})"
+            f"  hit@1 {_num(m.get('hit@1'))}  MRR {_num(m.get('mrr'))}"
+            f"  p95 {r.metrics['latency_ms']['p95']} ms"
+        )
+
+
+@eval_app.command("compare")
+def eval_compare(
+    before: Annotated[str | None, typer.Argument(help="Run ID; default: the second newest")] = None,
+    after: Annotated[str | None, typer.Argument(help="Run ID; default: the newest")] = None,
+) -> None:
+    """Compare two runs: every metric, and which questions changed."""
+    with open_library() as lib:
+        try:
+            if before is None or after is None:
+                found = evals.runs(lib.conn)
+                if len(found) < 2:
+                    fail("need two runs to compare")
+                a, b = found[-2], found[-1]
+            else:
+                a, b = evals.get_run(lib.conn, before), evals.get_run(lib.conn, after)
+        except evals.EvalError as exc:
+            fail(str(exc))
+    diff = evals.compare(a, b)
+    typer.echo(f"before {a.id}  ({display(a.started_at)})")
+    typer.echo(f"after  {b.id}  ({display(b.started_at)})")
+    for warning in diff.warnings:
+        typer.secho(f"note: {warning}", fg=typer.colors.YELLOW)
+    typer.echo(f"{'':20} {'before':>8} {'after':>8} {'change':>8}")
+    for name, x, y in diff.rows:
+        change = "" if x is None or y is None else f"{y - x:+.3f}"
+        typer.echo(f"{name:20} {_num(x):>8} {_num(y):>8} {change:>8}")
+    for label, ids in (("fixed", diff.fixed), ("broke", diff.broke)):
+        if ids:
+            typer.echo(f"{label}: {', '.join(ids)}")
+    for task_id, x, y in diff.moved:
+        typer.echo(f"moved: {task_id} from {x} to {y}")
 
 
 # ---- safety -------------------------------------------------------------------------

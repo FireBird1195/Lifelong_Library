@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "74 passed"
+uv run pytest            # should end with "103 passed"
 uv run lib --help
 ```
 
@@ -106,10 +106,35 @@ uv run lib open "$anchor"
 ```powershell
 uv run lib search "ROW_NUMBER()"            # exact spellings first, marked [exact]
 uv run lib search "tie breaker" --exact     # only pages with that exact text
+uv run lib search "earn money" --side-by-side   # the best page from each book, in columns
 ```
 
 Each exact hit prints a ready-made `lib pin` command, so a search result becomes a
 citation in one step.
+
+### Benchmark
+
+Measure search with questions whose answers you know. Pin the quote that answers a
+question, then save the question:
+
+```powershell
+uv run lib eval add "how do I number rows within a group?" --anchor anc_... --kind question
+uv run lib eval add "photosynthesis" --kind abstain     # something your library lacks
+uv run lib eval run                     # the dev questions; lists what it missed
+uv run lib eval run --split holdout     # numbers only, before you keep a change
+uv run lib eval compare                 # the last two runs, metric by metric
+```
+
+Try it on the public test set without touching your library:
+
+```powershell
+$env:LIFELONG_HOME = "$HOME\LibraryDemo"
+Get-ChildItem tests\fixtures\corpus\*.pdf | ForEach-Object { uv run lib add $_.FullName }
+uv run lib eval run --tasks tests\fixtures\eval-tasks.jsonl --split all
+Remove-Item Env:LIFELONG_HOME
+```
+
+See `docs/concepts/09-measuring-search.md` for Hit@k, MRR, abstention and the holdout.
 
 ### Your study plan
 
@@ -141,7 +166,7 @@ unless you set `LIFELONG_HOME`. It is never committed.
 
 ```
 src/lifelong/
-  migrations/0001_archive.sql   the schema: tables, integrity triggers, views
+  migrations/    the schema, one numbered file per change (archive, plan, search, eval)
   db.py          opening SQLite safely (WAL, foreign keys, full sync) and migrations
   blobs.py       content-addressed file store with atomic writes
   parsers/       turn bytes into ordered blocks (pypdf today, one block per page)
@@ -150,6 +175,8 @@ src/lifelong/
   backup.py      snapshots, verification, restore and restore drills
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
+  evaluate.py    the benchmark: known-answer questions, Hit@k, MRR, saved runs
+  views.py       plain-text layouts, such as sources side by side
   journal.py     append-only thoughts, beliefs, decisions and reviews
   cli.py         the `lib` command
 docs/
@@ -169,18 +196,36 @@ The data model, in one line each:
 | anchor | random ID `anc_` | An exact quote at exact offsets in one block. Immutable. |
 | entry / revision | `ent_` / `rev_` | Your journal. Revisions are immutable. |
 | deletion | (kind, ID) | A tombstone that hides a record everywhere. |
+| question | random ID `qst_` | A benchmark question and the citation that answers it. |
+| run | random ID `run_` | One scored benchmark run, with its settings. Immutable. |
 
 ## Roadmap
 
-1. **Archive and journal** (this phase): import, cite, write, review, back up, and
-   import the study plan.
-2. **Search you can check:** FTS5 keyword search with exact-phrase checks, a local web
-   viewer that opens the cited page, transcripts, and a 100-question benchmark.
+The engine comes first; the experience for everyone comes last, on top of a proven engine.
+
+1. **Archive and journal** (done): import, cite, write, review, back up, and import the
+   study plan.
+2. **Search you can check** (in progress):
+   * keyword search with exact-spelling checks (done);
+   * the benchmark (done), growing to about 100 of your own questions, including cases
+     where your sources disagree;
+   * hardening for size and bad files, from the tests in `docs/limits.md`: clean up after
+     failed imports, plain errors for broken or encrypted files, a disk-space check before
+     copying, a smaller database, backup retention, and a repeatable scale test;
+   * natural questions (today they score 0 on the benchmark);
+   * more sources: video transcripts, EPUB, web articles;
+   * better parsing for hard PDFs (tables, columns, scans).
 3. **Meaning search:** local embeddings fused with keyword search, kept only if the
    benchmark says it helps.
 4. **Answers with evidence:** a model answers only from retrieved evidence and every claim
-   carries a citation the app verifies. Local by default; cloud only when you allow it.
+   carries a citation the app verifies. When sources disagree, the answer shows each
+   position with its own citations and never averages them into one
+   (`docs/decisions/0008-show-disagreement.md`); the benchmark's conflict questions check
+   it. Local by default; cloud only when you allow it.
 5. **Reflection:** decision reviews, spaced re-reading, and a read-only "council" of roles.
+6. **For everyone** (last): life questions as first-class records (problem, evidence,
+   viewpoint, decision, review); a local browser app with a one-click Windows install; a
+   generic reading-list import; and a demo library of public-domain books.
 
 ## Built with AI, honestly
 
