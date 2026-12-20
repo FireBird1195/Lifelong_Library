@@ -1,10 +1,17 @@
 # Lifelong Library
 
-A private, local-first record of what you read, what you thought about it, and what you
-decided, with citations that still open the right page years later.
+**A second brain for the decisions in your life.** At every stage of life you face
+problems, and for every problem there are books, videos and courses that can help. Lifelong
+Library helps you collect that material, pin the exact passages that matter, form a
+viewpoint you can defend with evidence, decide, and look back later at how it went.
+Without the evidence, we are just people with opinions.
 
-> **Status:** Phase 1 (the archive and the journal). Search, the web viewer and AI answers
-> come in later phases, each behind a measured gate. See [the roadmap](#roadmap).
+It runs privately on your own computer, keeps every citation pointing at the right page
+for life, and never rewrites what you thought at the time.
+
+> **Status:** Phase 2 in progress. The archive, journal, backups, study plan and keyword
+> search work today from the command line. A simple app in the browser comes next. See
+> [the roadmap](#roadmap).
 
 ## Why this exists
 
@@ -40,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "63 passed"
+uv run pytest            # should end with "74 passed"
 uv run lib --help
 ```
 
@@ -94,6 +101,16 @@ anchor=$(uv run lib pin "$edA" 2 "Use ROW_NUMBER() to assign one position to eac
 uv run lib open "$anchor"
 ```
 
+### Search
+
+```powershell
+uv run lib search "ROW_NUMBER()"            # exact spellings first, marked [exact]
+uv run lib search "tie breaker" --exact     # only pages with that exact text
+```
+
+Each exact hit prints a ready-made `lib pin` command, so a search result becomes a
+citation in one step.
+
 ### Your study plan
 
 ```powershell
@@ -132,6 +149,7 @@ src/lifelong/
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
   plan.py        the study plan: snapshots, links to works, study events
+  search.py      keyword search (FTS5 + BM25) with an exact-spelling check
   journal.py     append-only thoughts, beliefs, decisions and reviews
   cli.py         the `lib` command
 docs/
