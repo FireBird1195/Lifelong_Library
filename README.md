@@ -24,40 +24,78 @@ permanent, and everything built on top of it is disposable.**
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12+.
+You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/). uv installs
+Python 3.12 for you if it is missing.
 
-```bash
+### Windows (PowerShell)
+
+Run each line on its own (Windows PowerShell 5.1 does not support `&&`).
+
+```powershell
+winget install --id Git.Git -e                                         # if git is missing
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"  # if uv is missing
+# close and reopen PowerShell after installing either one
+
+cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # 35 tests, under a second
+uv run pytest            # should end with "35 passed"
 uv run lib --help
 ```
 
-Try it on the two sample editions in `tests/fixtures` (invented test material). The lesson
-is on page 2 of edition A and moved to page 3 in edition B:
+Now try it on the two sample editions in `tests/fixtures` (invented test material). The
+lesson is on page 2 of edition A and moved to page 3 in edition B. The variables save you
+copying IDs by hand.
 
-```bash
+```powershell
+$env:LIFELONG_HOME = "$HOME\LibraryDemo"     # a throwaway library for the demo
 uv run lib init
-uv run lib add tests/fixtures/edition-A.pdf --title "Window functions" --label A
-#   ready    edition-A.pdf: 3 pages, edition ed_...
-#   work wrk_...
-uv run lib add tests/fixtures/edition-B.pdf --work wrk_... --label B
-uv run lib editions wrk_...
-uv run lib pin ed_<A's id> 2 "Use ROW_NUMBER() to assign one position to each row."
-#   anc_...
-uv run lib open anc_...
+
+$work = (uv run lib add tests\fixtures\edition-A.pdf --title "Window functions" --label A | Select-Object -Last 1).Split()[1]
+uv run lib add tests\fixtures\edition-B.pdf --work $work --label B
+uv run lib works
+
+$edA = (uv run lib editions $work | Select-Object -First 1).Split()[0]
+$anchor = uv run lib pin $edA 2 "Use ROW_NUMBER() to assign one position to each row."
+uv run lib open $anchor
 #   Window functions, A, file page 2
 #     ...n keeps the input rows visible. [Use ROW_NUMBER() to assign ...] Add a unique...
 #     (this is an older edition; search now uses a newer one)
-uv run lib think "Always add a tie breaker" --when 2026-12-20T15:45+05:30 --cites anc_...:applies
-uv run lib decide "Learn SQL windows before pandas" --option SQL --option pandas --chosen SQL \
-    --expected "Faster interview prep" --review-after 2027-03-01
-uv run lib review ent_<decision id> "It worked" --outcome "as expected"
-uv run lib journal --as-of 2026-12-20T00:00Z
+
+$thought = uv run lib think "Always add a tie breaker" --when "2026-12-20T15:45+05:30" --cites "${anchor}:applies"
+uv run lib revise $thought "Always add a unique tie breaker"
+uv run lib show $thought
+
+$decision = uv run lib decide "Learn SQL windows before pandas" --option SQL --option pandas --chosen SQL --expected "Faster interview prep" --review-after "2027-03-01"
+uv run lib review $decision "It worked" --outcome "as expected"
+uv run lib journal
+uv run lib journal --as-of "2026-12-20T00:00Z"   # what you knew before today: nothing yet
+
+uv run lib delete-work $work
+uv run lib open $anchor                          # now "unavailable"
+Remove-Item Env:LIFELONG_HOME                    # back to your real library
 ```
 
-Your library lives in `~/LibraryData` unless you set `LIFELONG_HOME`. It is never committed.
+Note `"${anchor}:applies"`: in PowerShell, `"$anchor:applies"` would be read as a
+different variable, so the braces matter.
+
+### macOS or Linux (bash, zsh)
+
+```bash
+git clone https://github.com/FireBird1195/Lifelong_Library.git && cd Lifelong_Library
+uv sync && uv run pytest
+export LIFELONG_HOME="$HOME/LibraryDemo"
+uv run lib init
+work=$(uv run lib add tests/fixtures/edition-A.pdf --title "Window functions" --label A | tail -1 | cut -d' ' -f2)
+uv run lib add tests/fixtures/edition-B.pdf --work "$work" --label B
+edA=$(uv run lib editions "$work" | head -1 | cut -d' ' -f1)
+anchor=$(uv run lib pin "$edA" 2 "Use ROW_NUMBER() to assign one position to each row.")
+uv run lib open "$anchor"
+```
+
+Your real library lives in `~/LibraryData` (on Windows, `C:\Users\<you>\LibraryData`)
+unless you set `LIFELONG_HOME`. It is never committed.
 
 ## How it is built
 
