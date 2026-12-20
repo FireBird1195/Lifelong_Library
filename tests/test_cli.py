@@ -114,7 +114,8 @@ def test_search_commands(tmp_path, monkeypatch, edition_a, edition_b):
     work = last_word(run(runner, "add", str(edition_a), "--label", "A"))
     run(runner, "add", str(edition_b), "--work", work, "--label", "B")
     out = run(runner, "search", "ROW_NUMBER()")
-    assert out.startswith("1. ")
+    assert out.startswith("2 page(s) from 1 work(s)")
+    assert out.splitlines()[1].startswith("1. ")
     assert "file page 3  [exact]" in out
     assert "words only" in out
     assert f'3 "{QUOTE}"' in out  # a ready-to-run pin command

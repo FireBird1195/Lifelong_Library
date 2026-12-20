@@ -20,13 +20,17 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
-from . import anchors, catalogue
+from . import anchors, catalogue, quality
 from . import db as dbmod
 from .clock import utc_now
 
-CHUNKER = "lines-v2"  # v2: also marks copyright and contents pages (see is_front_matter)
+CHUNKER = "lines-v3"  # v2: copyright and contents pages; v3: garbled pages (quality.py)
+
 TARGET_CHARS = 600  # roughly a paragraph or two
 SNIPPET_CHARS = 220
+# A match this close to the end of its page may continue on the next one (edge case F1).
+CONTINUES_WITHIN = 400
+OPENING_CHARS = 200  # how much of the next page to show
 CANDIDATES = 200
 
 
@@ -53,6 +57,11 @@ class Hit:
     quote: str | None  # a line around the exact match, ready for `lib pin`, if unique on its page
     front_matter: bool = False  # a copyright or contents page: ranked after the real text
     dates: catalogue.Dates | None = None  # when it was written, so old advice shows its age
+    matches: int = 1  # how many times your exact text is on this page
+    low_quality: str | None = None  # why the page's text looks garbled, if it does
+    next_page: int | None = None  # the match is near the end of its page: it may go on here
+    next_opening: str | None = None  # the start of that next page
+    end_cp: int = 0  # where the match ends in the page text
 
     @property
     def source(self) -> str:
@@ -166,11 +175,12 @@ def _add(conn: sqlite3.Connection, rendition_id: str) -> int:
     ).fetchall()
     for block in blocks:
         front = int(is_front_matter(block["text"]))
+        weak = quality.problem(block["text"])
         for p in chunk(block["text"]):
             cur = conn.execute(
                 "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text,"
-                " front_matter) VALUES (?, ?, ?, ?, ?, ?)",
-                (rendition_id, block["id"], p.start, p.end, p.text, front),
+                " front_matter, low_quality) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (rendition_id, block["id"], p.start, p.end, p.text, front, weak),
             )
             conn.execute(
                 "INSERT INTO passage_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, p.text)
@@ -271,7 +281,8 @@ def search(
     sync(conn)
     pattern = literal_pattern(query)
     rows = conn.execute(
-        "SELECT p.id, p.block_id, p.start_cp, p.text, p.front_matter, bm25(passage_fts) AS score,"
+        "SELECT p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
+        " bm25(passage_fts) AS score,"
         " b.text AS block_text, b.file_page, b.printed_label,"
         " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
         " FROM passage_fts"
@@ -285,25 +296,24 @@ def search(
         (match, CANDIDATES),
     ).fetchall()
 
-    exact_hits, word_hits, seen = [], [], set()
+    exact_hits, word_hits, seen_exact, seen_words = [], [], set(), set()
     first_word = re.search(r"\w+", query).group(0).lower()
     for row in rows:
+        # One result per page: its best passage speaks for it, and an exact match anywhere
+        # on the page beats words only (word hits on such pages are dropped below).
         found = pattern.search(row["text"])
+        seen = seen_exact if found else seen_words
+        if row["block_id"] in seen or (exact_only and not found):
+            continue
+        seen.add(row["block_id"])
         if found:
             block_start = row["start_cp"] + found.start()
-            key = (row["block_id"], block_start)  # the same match seen through two passages
             at, length = found.start(), found.end() - found.start()
-            quote = _quote_for(
-                row["block_text"], block_start, block_start + found.end() - found.start()
-            )
+            quote = _quote_for(row["block_text"], block_start, block_start + length)
+            matches = len(pattern.findall(row["block_text"]))
         else:
-            if exact_only:
-                continue
-            key = (row["block_id"], None)  # one words-only hit per page is enough
-            at, length, quote = max(row["text"].lower().find(first_word), 0), len(first_word), None
-        if key in seen:
-            continue
-        seen.add(key)
+            at, length = max(row["text"].lower().find(first_word), 0), len(first_word)
+            quote, matches = None, 0
         hit = Hit(
             rank=0,
             exact=bool(found),
@@ -318,6 +328,9 @@ def search(
             snippet=_snippet(row["text"], at, length),
             quote=quote,
             front_matter=bool(row["front_matter"]),
+            matches=matches,
+            low_quality=row["low_quality"],
+            end_cp=row["start_cp"] + at + length,
         )
         (exact_hits if found else word_hits).append(hit)
 
@@ -332,6 +345,29 @@ def search(
         if hit.edition_id not in known:
             known[hit.edition_id] = catalogue.dates(conn, hit.work_id, hit.edition_id)
         hit.dates = known[hit.edition_id]
+        _add_next_page(conn, hit)
     for i, hit in enumerate(hits[:limit], start=1):
         hit.rank = i
     return hits[:limit]
+
+
+def _add_next_page(conn: sqlite3.Connection, hit: Hit) -> None:
+    """If the match is near the end of its page, point to how the next page begins.
+
+    A claim on page 42 can have its exception on page 43; pages are one block each, so
+    without this the result would end mid-argument (edge case F1).
+    """
+    page = conn.execute(
+        "SELECT rendition_id, seq, text FROM block WHERE id = ?", (hit.block_id,)
+    ).fetchone()
+    if len(page["text"][hit.end_cp :].strip()) >= CONTINUES_WITHIN:
+        return
+    after = conn.execute(
+        "SELECT file_page, seq, text FROM block WHERE rendition_id = ? AND seq = ?",
+        (page["rendition_id"], page["seq"] + 1),
+    ).fetchone()
+    if after is None or not after["text"].strip():
+        return
+    opening = _one_line(after["text"])
+    hit.next_page = after["file_page"] or after["seq"]
+    hit.next_opening = opening[:OPENING_CHARS] + ("..." if len(opening) > OPENING_CHARS else "")
