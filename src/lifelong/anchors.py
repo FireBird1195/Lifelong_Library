@@ -10,6 +10,7 @@ If any check fails, the answer is "unavailable" or "mismatch". It never jumps to
 similar sentence in another edition.
 """
 
+import re
 import sqlite3
 from dataclasses import dataclass
 
@@ -49,6 +50,36 @@ class Resolution:
         return where
 
 
+# Characters that look alike on screen and that keyboards type differently: a straight
+# apostrophe on your keyboard, a curly one in the book.
+LOOKALIKES = ("'\u2018\u2019", '"\u201c\u201d')
+
+
+def _word_pattern(word: str) -> str:
+    parts = []
+    for char in word:
+        group = next((g for g in LOOKALIKES if char in g), None)
+        parts.append(f"[{re.escape(group)}]" if group else re.escape(char))
+    return "".join(parts)
+
+
+def typed_pattern(text: str) -> str:
+    """A regular expression for ``text`` as a person would type it.
+
+    PDFs disagree about invisible things: some books extract with a tab between every
+    word, others break lines mid-sentence, and most use curly quotes. You cannot see the
+    difference on screen, so a citation must not depend on it. So any run of spaces, tabs
+    or line breaks matches wherever you typed a space, and straight and curly quotes match
+    each other. Every letter, digit and other punctuation mark must still match exactly.
+    """
+    return r"\s+".join(_word_pattern(word) for word in text.split())
+
+
+def quote_pattern(quote: str) -> re.Pattern[str]:
+    """Your quote as typed (see ``typed_pattern``); case must match."""
+    return re.compile(typed_pattern(quote))
+
+
 def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -> str:
     """Save a citation to ``quote`` on ``file_page`` of ``edition_id``. Returns the anchor ID."""
     if not quote.strip():
@@ -63,13 +94,17 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
     if block is None:
         raise QuoteError(f"edition {edition_id} has no page {file_page}")
     text = block["text"]
-    count = text.count(quote)
-    if count == 0:
+    matches = list(quote_pattern(quote).finditer(text))
+    if not matches:
         raise QuoteError(f"the quote is not on page {file_page}; copy it exactly from the page")
-    if count > 1:
-        raise QuoteError(f"the quote appears {count} times on page {file_page}; include more words")
-    start = text.index(quote)  # Python string indices are Unicode code points, like SQLite's
-    end = start + len(quote)
+    if len(matches) > 1:
+        raise QuoteError(
+            f"the quote appears {len(matches)} times on page {file_page}; include more words"
+        )
+    # Store the page's own characters, not what was typed: the citation must match the page
+    # exactly, tabs and line breaks included. Indices are Unicode code points, like SQLite's.
+    start, end = matches[0].span()
+    quote = text[start:end]
     anchor_id = new_id("anchor")
     with dbmod.Transaction(conn):
         conn.execute(

@@ -20,6 +20,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
+from . import anchors
 from . import db as dbmod
 from .clock import utc_now
 
@@ -189,8 +190,9 @@ def fts_query(query: str) -> str:
 
 
 def literal_pattern(query: str) -> re.Pattern[str]:
-    """Your exact text, ignoring case, allowing any run of spaces or line breaks between words."""
-    return re.compile(r"\s+".join(re.escape(p) for p in query.split()), re.IGNORECASE)
+    """Your exact text, ignoring case, any spacing between words, and curly versus straight
+    quotes (see ``anchors.typed_pattern``)."""
+    return re.compile(anchors.typed_pattern(query), re.IGNORECASE)
 
 
 def _one_line(text: str) -> str:
@@ -205,14 +207,18 @@ def _snippet(text: str, at: int, length: int) -> str:
 
 
 def _quote_for(block_text: str, start: int, end: int) -> str | None:
-    """The full line (or lines) around a match, if that exact text is unique on the page."""
+    """The full line (or lines) around a match, if that text is unique on the page.
+
+    Spacing is shown as plain single spaces, so the quote can be copied and typed:
+    ``lib pin`` accepts any spacing (some books extract with tabs between words).
+    """
     line_start = block_text.rfind("\n", 0, start) + 1
     line_end = block_text.find("\n", end)
-    candidate = block_text[line_start : len(block_text) if line_end == -1 else line_end].strip()
-    if candidate and block_text.count(candidate) == 1:
-        return candidate
-    exact = block_text[start:end]
-    return exact if block_text.count(exact) == 1 else None
+    line = block_text[line_start : len(block_text) if line_end == -1 else line_end]
+    for candidate in (_one_line(line), _one_line(block_text[start:end])):
+        if candidate and len(anchors.quote_pattern(candidate).findall(block_text)) == 1:
+            return candidate
+    return None
 
 
 def search(
