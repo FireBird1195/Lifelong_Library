@@ -28,3 +28,7 @@ class ParseResult:
     title: str | None = None
     author: str | None = None
     report: dict = field(default_factory=dict)
+
+
+class UnreadableFile(ValueError):
+    """The file could not be read: damaged, incomplete, or not the format its name says."""

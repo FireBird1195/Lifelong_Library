@@ -1,8 +1,8 @@
 # Limits and edge cases
 
 What the library does with large collections and with bad files, as **tested**, not as
-hoped. Each row says what happened in a probe run on 2026-12-20 (Linux, 4 CPU cores), and
-what is planned where the behaviour is not good enough yet. When a fix lands, its row
+hoped. Each row says what happened in a probe run on 2026-12-20 (Linux, 4 CPU cores) or
+what a test now checks, and what is planned where the behaviour is not good enough yet. When a fix lands, its row
 changes and a test keeps it true.
 
 ## Bad and unusual files
@@ -13,16 +13,18 @@ changes and a test keeps it true.
 | Scanned pages (images, no text) | Imported, marked `no_text` with the page numbers; not searchable | honest, incomplete | OCR in the "hard PDFs" step |
 | File names with spaces, accents, Hindi, `.PDF` | Imported normally | good | |
 | Missing file | Clear error, nothing stored | good | |
-| Disk full while copying the file | Clean error; nothing recorded; temporary file removed | good | Check free space before copying |
+| Disk full while copying the file | Checked first: refused with a plain message if free space is under twice the file size plus 50 MB; a full disk mid-copy is still a clean error | good | |
 | Disk full while writing the database | Clean error; database intact; retry after freeing space works | good | |
 | Laptop crash or killed process mid-import (tested at 4 moments) | Database always intact; retry imports normally | good | |
 | Three imports at the same time | All three succeed | good | |
 | 1,500-page PDF (1.1 MB) | 3.8 s, 70 MB of memory | good | |
-| Corrupt or truncated PDF, empty file, not really a PDF | Refused, but as a raw Python error, not a plain message | **gap** | One plain "could not read this file" message |
-| Password-protected PDF | Refused with a clear message | good | |
-| PDF that opens **without** a password but has copy/print restrictions (common) | Refused as if it needed a password | **gap** | Open it with the blank password, as PDF readers do |
-| AES-encrypted PDF | Crashes with "cryptography is required" | **gap** | Add the `cryptography` dependency; plain message |
-| Any import that fails after the copy step (the four gaps above, or a crash) | The copied file stays in `blobs/` with no record: invisible, wasted space | **gap** | `lib check` reports such files; a cleanup command removes them |
+| Corrupt or truncated PDF, empty file, not really a PDF | Refused with a plain "could not read" message; nothing stored | good (fixed) | |
+| PDF that needs a password to open | Refused with a clear message; nothing stored | good | |
+| PDF that opens **without** a password but has copy/print restrictions (common for bought e-books) | Opened normally, as PDF readers do; the import says so | good (fixed) | |
+| AES-encrypted PDF | Opened if it needs no password (the `cryptography` package is now included) | good (fixed) | |
+| An import that fails after copying the file | The copy is removed at once. After a crash, `lib check` reports leftover files and `lib clean` removes them (only files nothing refers to, and at least an hour old) | good (fixed) | |
+| One unreadable page in an otherwise good PDF | That page is recorded as empty and listed in the import report; the rest of the book imports | good | |
+| Copyright and contents pages (they match many searches, say little) | Recognised narrowly and ranked after the real text; still searchable, never hidden | good | |
 | A single very large scanned PDF (gigabytes) | pypdf reads the whole file into memory | untested | Test at 1 GB+ before the OCR step |
 
 ## Size
@@ -62,3 +64,6 @@ What this means:
 * **Checking every file takes as long as reading the disk.** Hashing runs at about 1.2 GB/s
   on this machine, so an external drive (100 to 200 MB/s) is the limit: about 1.5 to 3
   hours per terabyte. A rotating partial check is planned for large libraries.
+
+The wider list of hard cases over a lifetime (conflicting sources, outdated advice, charts,
+sensitive topics) is in [`edge-cases.md`](edge-cases.md).

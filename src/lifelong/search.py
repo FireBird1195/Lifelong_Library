@@ -24,7 +24,7 @@ from . import anchors
 from . import db as dbmod
 from .clock import utc_now
 
-CHUNKER = "lines-v1"
+CHUNKER = "lines-v2"  # v2: also marks copyright and contents pages (see is_front_matter)
 TARGET_CHARS = 600  # roughly a paragraph or two
 SNIPPET_CHARS = 220
 CANDIDATES = 200
@@ -51,6 +51,7 @@ class Hit:
     block_id: int
     snippet: str
     quote: str | None  # a line around the exact match, ready for `lib pin`, if unique on its page
+    front_matter: bool = False  # a copyright or contents page: ranked after the real text
 
     @property
     def location(self) -> str:
@@ -93,6 +94,39 @@ def chunk(text: str, target: int = TARGET_CHARS) -> list[Passage]:
     return passages
 
 
+# ---- copyright and contents pages ------------------------------------------------------
+
+COPYRIGHT_MARKS = (
+    "©",
+    "copyright",
+    "all rights reserved",
+    "isbn",
+    "first published",
+    "published by",
+    "printed in",
+    "library of congress",
+    "cataloging",
+    "cataloguing",
+)
+CONTENTS_LINE = re.compile(r"(\.{3,}|…|\s{2,}|\t)\s*\d{1,4}\s*$")
+
+
+def is_front_matter(page: str) -> bool:
+    """True for a book's copyright page or a table of contents.
+
+    These pages repeat chapter titles and publisher details, so they match many searches
+    without saying anything. They are only ranked lower, never hidden. The rule is
+    deliberately narrow: a copyright page needs two different publishing marks, and a
+    contents page needs most of its lines to end in a page number.
+    """
+    lowered = page.lower()
+    if sum(mark in lowered for mark in COPYRIGHT_MARKS) >= 2:
+        return True
+    lines = [line for line in page.splitlines() if line.strip()]
+    numbered = sum(bool(CONTENTS_LINE.search(line)) for line in lines)
+    return len(lines) >= 5 and numbered >= 0.5 * len(lines)
+
+
 # ---- keeping the index in step with the archive ----------------------------------------
 
 
@@ -124,11 +158,12 @@ def _add(conn: sqlite3.Connection, rendition_id: str) -> int:
         "SELECT id, text FROM block WHERE rendition_id = ? ORDER BY seq", (rendition_id,)
     ).fetchall()
     for block in blocks:
+        front = int(is_front_matter(block["text"]))
         for p in chunk(block["text"]):
             cur = conn.execute(
-                "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (rendition_id, block["id"], p.start, p.end, p.text),
+                "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text,"
+                " front_matter) VALUES (?, ?, ?, ?, ?, ?)",
+                (rendition_id, block["id"], p.start, p.end, p.text, front),
             )
             conn.execute(
                 "INSERT INTO passage_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, p.text)
@@ -229,7 +264,7 @@ def search(
     sync(conn)
     pattern = literal_pattern(query)
     rows = conn.execute(
-        "SELECT p.id, p.block_id, p.start_cp, p.text, bm25(passage_fts) AS score,"
+        "SELECT p.id, p.block_id, p.start_cp, p.text, p.front_matter, bm25(passage_fts) AS score,"
         " b.text AS block_text, b.file_page, b.printed_label,"
         " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
         " FROM passage_fts"
@@ -275,12 +310,16 @@ def search(
             block_id=row["block_id"],
             snippet=_snippet(row["text"], at, length),
             quote=quote,
+            front_matter=bool(row["front_matter"]),
         )
         (exact_hits if found else word_hits).append(hit)
 
     exact_pages = {h.block_id for h in exact_hits}
-    hits = exact_hits + [h for h in word_hits if h.block_id not in exact_pages]
-    # exact spellings first; BM25 order within each group (rows arrived in BM25 order)
+    word_hits = [h for h in word_hits if h.block_id not in exact_pages]
+    # The real text first, then copyright and contents pages; within each, exact spellings
+    # before words only; and BM25 order within that (rows arrived in BM25 order, and
+    # Python's sort keeps that order for equal keys).
+    hits = sorted(exact_hits + word_hits, key=lambda h: h.front_matter)
     for i, hit in enumerate(hits[:limit], start=1):
         hit.rank = i
     return hits[:limit]

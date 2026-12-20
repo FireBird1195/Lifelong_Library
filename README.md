@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "107 passed"
+uv run pytest            # should end with "120 passed"
 uv run lib --help
 ```
 
@@ -159,6 +159,9 @@ uv run lib restore E:\LifelongBackup $HOME\LibraryRestored   # never overwrites
 
 See `docs/concepts/06-backups-you-can-trust.md` for why each step exists.
 
+`lib check` checks the live library and points out files left behind by an import that
+crashed; `lib clean` removes those (never a file that is recorded).
+
 Your real library lives in `~/LibraryData` (on Windows, `C:\Users\<you>\LibraryData`)
 unless you set `LIFELONG_HOME`. It is never committed.
 
@@ -202,6 +205,9 @@ The data model, in one line each:
 ## Roadmap
 
 The engine comes first; the experience for everyone comes last, on top of a proven engine.
+The hard cases a lifetime library must handle (72 of them, with IDs, tests and
+priorities) are tracked in [`docs/edge-cases.md`](docs/edge-cases.md); measured limits
+are in [`docs/limits.md`](docs/limits.md).
 
 1. **Archive and journal** (done): import, cite, write, review, back up, and import the
    study plan.
@@ -209,19 +215,25 @@ The engine comes first; the experience for everyone comes last, on top of a prov
    * keyword search with exact-spelling checks (done);
    * the benchmark (done), growing to about 100 of your own questions, including cases
      where your sources disagree;
-   * hardening for size and bad files, from the tests in `docs/limits.md`: clean up after
-     failed imports, plain errors for broken or encrypted files, a disk-space check before
-     copying, a smaller database, backup retention, and a repeatable scale test;
+   * bad and locked files (done): plain errors, copy-restricted PDFs, cleanup after a
+     crash, a disk-space check, copyright and contents pages ranked last;
+   * dates and catalogue facts on every source: publication years shown in results, the
+     age of health and money advice (T1, T2), titles you can correct;
+   * the caveat on the next page (F1), scan-quality warnings (F2), and journal history
+     with model-written labels (N2, N4);
    * natural questions (today they score 0 on the benchmark);
-   * more sources: video transcripts, EPUB, web articles;
-   * better parsing for hard PDFs (tables, columns, scans).
+   * a smaller database, backup retention, and a repeatable scale test;
+   * more sources: video transcripts (with speakers), EPUB, web articles (saved as
+     snapshots);
+   * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
 3. **Meaning search:** local embeddings fused with keyword search, kept only if the
    benchmark says it helps.
-4. **Answers with evidence:** a model answers only from retrieved evidence and every claim
-   carries a citation the app verifies. When sources disagree, the answer shows each
-   position with its own citations and never averages them into one
-   (`docs/decisions/0008-show-disagreement.md`); the benchmark's conflict questions check
-   it. Local by default; cloud only when you allow it.
+4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
+   names its source, and the app verifies each citation. When sources disagree, the answer
+   names why and shows each position side by side, never averaged
+   (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does
+   not cover a question, and on crisis topics it shows help first. Local by default; cloud
+   only when you allow it.
 5. **Reflection:** decision reviews, spaced re-reading, and a read-only "council" of roles.
 6. **For everyone** (last): life questions as first-class records (problem, evidence,
    viewpoint, decision, review); a local browser app with a one-click Windows install; a
