@@ -1,0 +1,13 @@
+# Concept notes
+
+Read these alongside the code. Each note explains one idea in plain words, points at the
+exact files that use it, lists the choices you own, and ends with three questions. Try to
+answer them before opening the answers.
+
+| # | Note | Read with |
+| --- | --- | --- |
+| 01 | [Environments and tests](01-environments-and-tests.md) | `pyproject.toml`, `tests/` |
+| 02 | [Data model and identity](02-data-model-and-identity.md) | `migrations/0001_archive.sql`, `ids.py` |
+| 03 | [Idempotency and transactions](03-idempotency-and-transactions.md) | `archive.py`, `blobs.py`, `db.py` |
+| 04 | [Durable citations](04-durable-citations.md) | `anchors.py` |
+| 05 | [The append-only journal](05-append-only-journal.md) | `journal.py`, `clock.py` |
