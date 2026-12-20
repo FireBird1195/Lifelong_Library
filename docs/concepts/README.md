@@ -14,3 +14,4 @@ answer them before opening the answers.
 | 06 | [Backups you can trust](06-backups-you-can-trust.md) | `backup.py` |
 | 07 | [Plan versus evidence](07-plan-versus-evidence.md) | `plan.py`, `migrations/0002_plan.sql` |
 | 08 | [Keyword search you can check](08-keyword-search-you-can-check.md) | `search.py`, `migrations/0003_search.sql` |
+| 09 | [Measuring search](09-measuring-search.md) | `evaluate.py`, `migrations/0004_eval.sql` |

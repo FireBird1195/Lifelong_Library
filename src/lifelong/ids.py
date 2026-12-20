@@ -18,6 +18,8 @@ PREFIXES = {
     "plan": "pln",
     "link": "lnk",
     "event": "evt",
+    "question": "qst",
+    "eval_run": "run",
 }
 
 
