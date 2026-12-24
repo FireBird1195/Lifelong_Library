@@ -69,6 +69,20 @@ Typing a question, the way most people search, finds nothing at all. Now that th
 number, a fix can be measured, and so can its cost: a looser search that answers questions
 must not start "finding" photosynthesis in a SQL book.
 
+That fix (filler words dropped, word forms matched; see note 08) was measured on keyword
+search alone, then with meaning search:
+
+| Set | Keywords only, MRR | p | Abstain | With meaning, MRR |
+| --- | --- | --- | --- | --- |
+| Public dev (169 questions) | 0.456 to 0.497 | 0.03 | 1.00 to 1.00 | 0.824 to 0.827 |
+| Public holdout (48) | 0.524 to 0.524 | 1.0 | 1.00 to 1.00 | 0.780 to 0.780 |
+| Private, 7 bought books (69) | 0.098 to 0.189 | 0.03 | 1.00 to 1.00 | 0.524 to 0.537 |
+
+It helps when meaning search is not installed, and changes nothing when it is, because
+meaning search already finds these pages. The looser rule (half the topic words) scored
+higher on keywords alone (0.68 on public dev) but dropped abstain on the real books from
+0.88 to 0.38, so it was not kept.
+
 ## When sources disagree
 
 Two of the public books disagree on purpose. *Deciding Well* says money that lasts comes

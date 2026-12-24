@@ -14,11 +14,10 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from lifelong import archive, evaluate, meaning
+from lifelong import evaluate, meaning
 from lifelong import search as searching
 from lifelong.archive import Library
 from lifelong.cli import app
-from lifelong.parsers import ParsedBlock, ParseResult
 
 pytest.importorskip("sqlite_vec")
 
@@ -48,27 +47,6 @@ class FakeEmbedder:
     def query(self, text: str) -> bytes:
         self.queries.append(text)
         return self._vector(text)
-
-
-def _text_parser(path: Path) -> ParseResult:
-    pages = path.read_text(encoding="utf-8").split("\f")
-    blocks = [
-        ParsedBlock(seq=i + 1, kind="page", text=t, file_page=i + 1) for i, t in enumerate(pages)
-    ]
-    return ParseResult("test-text", "1", {}, blocks, title=path.stem, report={"pages": len(pages)})
-
-
-@pytest.fixture
-def add_pages(monkeypatch, tmp_path):
-    """add_pages(lib, name, *pages) adds a work whose pages are the given texts."""
-    monkeypatch.setitem(archive.PARSERS, ".txt", ("text/plain", _text_parser))
-
-    def add(lib: Library, name: str, *pages: str):
-        source = tmp_path / f"{name}.txt"
-        source.write_text("\f".join(pages), encoding="utf-8")
-        return lib.add_file(source)
-
-    return add
 
 
 # Short pages, so that one shared meaning is a large part of each (the stand-in is crude).

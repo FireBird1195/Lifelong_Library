@@ -257,6 +257,59 @@ def fts_query(query: str) -> str:
     return " ".join('"' + p.replace('"', '""') + '"' for p in pieces)
 
 
+# Words that carry no topic: a question's "how", "should", "my". They still count for
+# exact spellings; they are only left out when no passage has every word you typed.
+_FILLER_WORDS = """
+    a about above after again all also am an and any are as at be because been before
+    being below between both but by can could did do does doing down during each few for
+    from further had has have having he her here hers herself him himself his how i if in
+    into is it its itself just me more most my myself no nor not of off on once only or
+    other our ours ourselves out over own same she should so some such than that the their
+    theirs them themselves then there these they this those through to too under until up
+    very was we were what when where which while who whom why will with would you your
+    yours yourself yourselves get got make way ways thing things much many really"""
+FILLER = frozenset(_FILLER_WORDS.split())
+# Endings removed to match other forms of a word, longest first.
+_SUFFIXES = ("ations", "ation", "ments", "ment", "ings", "ing", "ies", "ied", "ers", "er",
+             "ed", "es", "ly", "s", "e")  # fmt: skip
+
+
+def topic_words(query: str) -> list[str]:
+    """The words of ``query`` that are not filler, lower-cased, each once, in order."""
+    words = [w.lower() for w in re.findall(r"\w+", query)]
+    return list(dict.fromkeys(w for w in words if w not in FILLER))
+
+
+def word_stem(word: str) -> str:
+    """A crude stem for matching word forms: "negotiating" and "negotiate" share "negotiat".
+
+    It is searched as a prefix, so it finds every word that starts with it. A word that
+    would shrink below four letters is kept whole and matched exactly.
+    """
+    for suffix in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            return word[: -len(suffix)]
+    return word
+
+
+def topic_query(query: str) -> str | None:
+    """The FTS5 query for a natural question: every topic word, in any of its forms.
+
+    "how should I negotiate my salary?" becomes ``"negotiat"* "salary"``. Used only when
+    no passage has every word you typed. None when nothing is left to search for, or
+    when it would be the same search again.
+    """
+    words = topic_words(query)
+    terms = []
+    for word in words:
+        stem = word_stem(word)
+        terms.append('"' + stem.replace('"', '""') + '"' + ("*" if stem != word else ""))
+    typed = [w.lower() for w in re.findall(r"\w+", query)]
+    if not terms or [t.strip('"') for t in terms] == typed:
+        return None
+    return " ".join(terms)
+
+
 def literal_pattern(query: str) -> re.Pattern[str]:
     """Your exact text, ignoring case, any spacing between words, and curly versus straight
     quotes (see ``anchors.typed_pattern``)."""
@@ -265,6 +318,13 @@ def literal_pattern(query: str) -> re.Pattern[str]:
 
 def _one_line(text: str) -> str:
     return " ".join(text.split())
+
+
+def _first_word_at(text: str, words: list[str]) -> tuple[int, int]:
+    """Where the first of ``words`` appears in ``text`` (for the snippet), and its length."""
+    lowered = text.lower()
+    found = [(lowered.find(w), len(w)) for w in words if lowered.find(w) >= 0]
+    return min(found) if found else (0, len(words[0]))
 
 
 def _snippet(text: str, at: int, length: int) -> str:
@@ -302,6 +362,17 @@ _PASSAGE_JOINS = (
 )
 
 
+def _keyword_rows(conn: sqlite3.Connection, match: str) -> list[sqlite3.Row]:
+    return conn.execute(
+        f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
+        " FROM passage_fts JOIN passage p ON p.id = passage_fts.rowid"
+        f"{_PASSAGE_JOINS}"
+        " WHERE passage_fts MATCH ?"
+        " ORDER BY score LIMIT ?",
+        (match, CANDIDATES),
+    ).fetchall()
+
+
 def search(
     conn: sqlite3.Connection,
     query: str,
@@ -320,17 +391,14 @@ def search(
     pattern = literal_pattern(query)
     # Capitals you typed are a signal (EXPLAIN, NULL, RANK): pages that match them come first.
     cased = re.compile(anchors.typed_pattern(query)) if query != query.lower() else None
-    rows = conn.execute(
-        f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
-        " FROM passage_fts JOIN passage p ON p.id = passage_fts.rowid"
-        f"{_PASSAGE_JOINS}"
-        " WHERE passage_fts MATCH ?"
-        " ORDER BY score LIMIT ?",
-        (match, CANDIDATES),
-    ).fetchall()
+    rows = _keyword_rows(conn, match)
+    # No passage has every word you typed: try the topic words alone, in any form.
+    fallback = None if rows or exact_only else topic_query(query)
+    if fallback:
+        rows = _keyword_rows(conn, fallback)
 
     exact_hits, word_hits, seen_exact, seen_words = [], [], set(), set()
-    first_word = re.search(r"\w+", query).group(0).lower()
+    words = [word_stem(w) for w in topic_words(query)] or [re.search(r"\w+", query).group(0)]
     for row in rows:
         # One result per page: its best passage speaks for it, and an exact match anywhere
         # on the page beats words only (word hits on such pages are dropped below).
@@ -345,7 +413,7 @@ def search(
             quote = _quote_for(row["block_text"], block_start, block_start + length)
             matches = len(pattern.findall(row["block_text"]))
         else:
-            at, length = max(row["text"].lower().find(first_word), 0), len(first_word)
+            at, length = _first_word_at(row["text"], words)
             quote, matches = None, 0
         hit = Hit(
             rank=0,

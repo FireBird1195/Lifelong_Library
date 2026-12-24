@@ -45,6 +45,25 @@ If you type capitals, they count among exact hits: `EXPLAIN` lists the SQL page 
 `EXPLAIN` before a page that says "explain away". Typed in lower case, case is ignored.
 (Added in Phase 3, after the larger benchmark caught it.)
 
+## Questions typed as you would ask them
+
+Token search asks for **every** word you typed. That is right for `left join` and wrong
+for "how should I negotiate my salary?": no page says "how", "should", "my" and
+"negotiate" together, so the search found nothing at all.
+
+So when no passage has every word, `search.py` tries once more with the **topic words**:
+
+1. Drop filler words, a fixed list of about 150 ("how", "should", "my", "the", "what").
+2. Cut common endings, so other forms match: "negotiate" becomes the prefix `negotiat*`,
+   which also finds "negotiating" and "negotiation". A word that would shrink below four
+   letters is kept whole.
+3. Ask for every remaining word, in any order: `"negotiat"* "salary"`.
+
+Every topic word is still required. A looser rule (half of them) was tried and measured:
+it answered more questions, but on real books it also "found" pages for 5 of the 8
+questions the books cannot answer, such as "how do I fix a leaking tap?". A search that invents answers is worse than one that admits it has none, so the
+looser rule was dropped. Measured results are in note 09. (Added in Phase 2.)
+
 ## Never let your text become syntax
 
 FTS5 has its own query language (`OR`, `NEAR`, `*`, `^`, `:`). If you search for
