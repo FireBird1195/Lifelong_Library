@@ -27,6 +27,7 @@ from .parsers.captions import parse_captions
 from .parsers.epub import parse_epub
 from .parsers.mobi import parse_mobi
 from .parsers.pdf import parse_pdf
+from .parsers.web import parse_web
 
 PARSERS = {
     ".pdf": ("application/pdf", parse_pdf),
@@ -36,8 +37,11 @@ PARSERS = {
     ".azw": ("application/vnd.amazon.ebook", parse_mobi),
     ".srt": ("application/x-subrip", parse_captions),
     ".vtt": ("text/vtt", parse_captions),
+    ".html": ("text/html", parse_web),
+    ".htm": ("text/html", parse_web),
 }
 TRANSCRIPTS = {".srt", ".vtt"}  # imported as talks unless you say otherwise
+WEB_PAGES = {".html", ".htm"}  # imported as articles unless you say otherwise
 
 
 @dataclass
@@ -134,6 +138,8 @@ class Library:
         media_type, parse = PARSERS[suffix]
         if suffix in TRANSCRIPTS and kind == "book":
             kind = "talk"
+        if suffix in WEB_PAGES and kind == "book":
+            kind = "article"
 
         self._check_space(path)
         sha, size, new = self.blobs.put(path)
@@ -176,7 +182,7 @@ class Library:
             conn.execute(
                 "INSERT INTO edition (id, work_id, blob_sha256, label, source_url, privacy,"
                 " recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (edition_id, work_id, sha, label, source_url, privacy, now),
+                (edition_id, work_id, sha, label, source_url or parsed.source_url, privacy, now),
             )
             rendition_id = self._write_rendition(conn, edition_id, parsed, now)
             self._record_facts(conn, work_id, edition_id, path, parsed, title, author)
@@ -217,6 +223,9 @@ class Library:
                 catalogue.record(conn, work_id, "author", author, source="owner")
             elif parsed.author:
                 catalogue.record(conn, work_id, "author", parsed.author, source="file")
+        if parsed.published and "first_published" not in known:
+            catalogue.record(conn, work_id, "first_published", parsed.published, source="file")
+            known = catalogue.current(conn, work_id)
         first, this_edition = catalogue.guess_years(parsed.blocks)
         if first and "first_published" not in known:
             catalogue.record(conn, work_id, "first_published", first, source="guess")

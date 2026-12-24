@@ -28,6 +28,8 @@ class ParseResult:
     title: str | None = None
     author: str | None = None
     report: dict = field(default_factory=dict)
+    published: str | None = None  # 1997, 1997-08 or 1997-08-31, from the file's own metadata
+    source_url: str | None = None  # where the file says it came from (web pages)
 
 
 class UnreadableFile(ValueError):
