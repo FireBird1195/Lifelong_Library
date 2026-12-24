@@ -39,14 +39,17 @@ def describe_location(kind: str, number: int | None, label: str | None) -> str:
 
     A PDF block is a page ("file page 43 (printed 41)"). An EPUB block is a section of
     flowing text, numbered in reading order, labelled with its chapter ("section 12, in
-    Listening"): e-books have no fixed pages.
+    Listening"): e-books have no fixed pages. A transcript block is a part of a talk or
+    video, labelled with when it is spoken ("part 7, at 12:34-13:40"): play from there.
     """
     if number is None:
         return "unknown location"
+    if kind == "cue":
+        return f"part {number}" + (f", at {label}" if label else "")
     if kind == "paragraph":
         return f"section {number}" + (f", in {label}" if label else "")
     return f"file page {number}" + (f" (printed {label})" if label else "")
 
 
 def unit_name(kind: str) -> str:
-    return "section" if kind == "paragraph" else "file page"
+    return {"paragraph": "section", "cue": "part"}.get(kind, "file page")

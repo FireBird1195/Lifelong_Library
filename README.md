@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "269 passed, 1 skipped"
+uv run pytest            # should end with "287 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -103,11 +103,13 @@ uv run lib open "$anchor"
 
 ### Your own books
 
-`lib add` takes PDF, EPUB and Kindle (MOBI, AZW3) files. E-books have no fixed pages, so
-they are cut into sections of whole paragraphs, each labelled with its chapter and, when
-an EPUB's publisher marked them, the printed pages:
-`section 150, in Chapter 6: Making the First Offer, printed pages 134-135`. Books locked
-with DRM are refused. See `docs/concepts/16-reading-e-books.md`.
+`lib add` takes PDF, EPUB and Kindle (MOBI, AZW3) files, and the captions of talks and
+videos (SRT, WebVTT). E-books have no fixed pages, so they are cut into sections of whole
+paragraphs, each labelled with its chapter and, when an EPUB's publisher marked them, the
+printed pages: `section 150, in Chapter 6: Making the First Offer, printed pages 134-135`.
+Books locked with DRM are refused. See `docs/concepts/16-reading-e-books.md`. A
+transcript is cut into parts of about a minute, each with its time:
+`part 7, at 12:34-13:40` (`docs/concepts/17-transcripts.md`).
 
 ### Search
 
@@ -226,7 +228,7 @@ src/lifelong/
   migrations/    the schema, one numbered file per change (archive, plan, search, eval)
   db.py          opening SQLite safely (WAL, foreign keys, full sync) and migrations
   blobs.py       content-addressed file store with atomic writes
-  parsers/       turn bytes into ordered blocks (PDF: one per page; e-books: sections)
+  parsers/       turn bytes into ordered blocks (PDF: pages; e-books: sections; captions: parts)
   archive.py     idempotent, all-or-nothing import of works and editions
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
@@ -289,8 +291,9 @@ are in [`docs/limits.md`](docs/limits.md).
    * a smaller database, backup retention, and a repeatable scale test;
    * e-books (done): EPUB sections of whole paragraphs with chapter titles and printed
      pages; Kindle files (MOBI, AZW3) with chapter titles;
-   * more sources: video transcripts (with speakers), web articles (saved as
-     snapshots);
+   * video and talk transcripts (done): SRT and WebVTT captions as timed parts, with
+     speakers;
+   * web articles, saved as snapshots;
    * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
 3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
    questions, holdout MRR 0.51 to 0.78 (p = 0.001). Next: the model on a GPU, then the

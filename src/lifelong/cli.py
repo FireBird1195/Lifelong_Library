@@ -86,7 +86,9 @@ def add(
     title: Annotated[str | None, typer.Option()] = None,
     author: Annotated[str | None, typer.Option()] = None,
     label: Annotated[str | None, typer.Option(help="Edition label, e.g. '2nd ed. 2019'")] = None,
-    kind: Annotated[str, typer.Option(help="book, paper, course, article")] = "book",
+    kind: Annotated[
+        str, typer.Option(help="book, paper, course, talk, article (captions: talk)")
+    ] = "book",
 ) -> None:
     """Import a file. Importing the same file again changes nothing."""
     if not path.is_file():
