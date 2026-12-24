@@ -39,7 +39,7 @@ def describe_location(kind: str, number: int | None, label: str | None) -> str:
 
     A PDF block is a page ("file page 43 (printed 41)"). An EPUB block is a section of
     flowing text, numbered in reading order, labelled with its chapter ("section 12, in
-    Tactical Empathy"): e-books have no fixed pages.
+    Listening"): e-books have no fixed pages.
     """
     if number is None:
         return "unknown location"
