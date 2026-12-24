@@ -100,6 +100,7 @@ def test_a_damaged_repository_fails_its_drill(backed_up, repo):
     offsites.push(repo, dest)
     data = sorted((Path(repo.repository) / "data").rglob("*"))
     pack = next(p for p in data if p.is_file())
+    pack.chmod(0o600)  # restic stores its files read-only
     pack.write_bytes(b"\0" * pack.stat().st_size)
     result = offsites.drill(repo)
     assert not result["ok"] and result["problems"]
