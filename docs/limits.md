@@ -60,8 +60,8 @@ What this means:
   database pages and passages that point into the page text instead of copying it should
   bring this to under 2 times.
 * **Backups copy the whole database every time.** Files are copied once and shared, but at
-  2.4 GB of database each snapshot is 2.4 GB. A retention rule (keep 7 daily, 4 weekly,
-  12 monthly) is planned.
+  2.4 GB of database each snapshot is 2.4 GB. `lib prune-backups` keeps 7 daily, 4 weekly,
+  12 monthly and one a year (about two dozen after two years), after a drill passes.
 * **Checking every file takes as long as reading the disk.** Hashing runs at about 1.2 GB/s
   on this machine, so an external drive (100 to 200 MB/s) is the limit: about 1.5 to 3
   hours per terabyte. A rotating partial check is planned for large libraries.

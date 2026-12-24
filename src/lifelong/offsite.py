@@ -221,3 +221,21 @@ def restore(restic: Restic, target: Path) -> Path:
             return backups.restore(found, target)
         except backups.BackupError as exc:
             raise OffsiteError(str(exc)) from exc
+
+
+def prune(restic: Restic, policy, log: Path | None = None) -> dict:
+    """Forget the off-site snapshots ``policy`` (see retention.py) does not keep, and free
+    their space, after an off-site drill passes. Returns what was kept and removed."""
+    checked = drill(restic, log=log)
+    if not checked["ok"]:
+        problems = "; ".join(checked["problems"][:3])
+        raise OffsiteError(f"the off-site drill failed, so nothing was deleted: {problems}")
+    out = restic.run(
+        "forget", "--tag", TAG, "--group-by", "", *policy.restic_args(), json_output=True
+    )
+    groups = json.loads(out or "[]") or []
+    kept = [s["short_id"] for g in groups for s in g.get("keep") or []]
+    removed = [s["short_id"] for g in groups for s in g.get("remove") or []]
+    if removed:
+        restic.run("prune")
+    return {"kept": kept, "removed": removed, "drill": checked.get("snapshot")}
