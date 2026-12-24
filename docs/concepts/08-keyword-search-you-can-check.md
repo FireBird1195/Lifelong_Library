@@ -41,6 +41,10 @@ re.compile(r"\s+".join(re.escape(p) for p in query.split()), re.IGNORECASE)
 Exact hits are listed first and marked `[exact]`; the rest are marked
 `[words only, not this exact spelling]`. `--exact` hides the rest.
 
+If you type capitals, they count among exact hits: `EXPLAIN` lists the SQL page that says
+`EXPLAIN` before a page that says "explain away". Typed in lower case, case is ignored.
+(Added in Phase 3, after the larger benchmark caught it.)
+
 ## Never let your text become syntax
 
 FTS5 has its own query language (`OR`, `NEAR`, `*`, `^`, `:`). If you search for

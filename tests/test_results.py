@@ -164,3 +164,18 @@ def test_model_written_text_is_never_shown_as_yours(lib, tmp_path, monkeypatch):
     assert "by a model, not by you): A summary drafted by a model" in out
     mine = [line for line in out.splitlines() if "My own rewording" in line][0]
     assert "by a model" not in mine
+
+
+def test_capitals_you_type_rank_their_pages_first(lib, tmp_path):
+    """EXPLAIN in a SQL book beats 'explain' in prose; lowercase typing keeps BM25 order."""
+    pages = (
+        "Explain it plainly to a beginner. Explain it again, and explain it once more.",
+        "EXPLAIN shows how the database intends to run a long and complicated query.",
+    )
+    lib.add_file(book(tmp_path, *pages))
+    by_words = searching.search(lib.conn, "explain")
+    assert [h.file_page for h in by_words] == [1, 2]  # BM25: three mentions beat one
+    assert not any(h.same_case for h in by_words)
+    typed = searching.search(lib.conn, "EXPLAIN")
+    assert [h.file_page for h in typed] == [2, 1]
+    assert typed[0].same_case and all(h.exact for h in typed)

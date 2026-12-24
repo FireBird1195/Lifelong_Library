@@ -31,41 +31,54 @@ they use. Your question gets a vector too, and the closest passages are found.
 
 ## What the benchmark says
 
-On the public test set (18 pages, 57 questions):
+The public test set has seven invented books (47 pages) and 217 questions, written before
+anything was measured on them. 48 are in the holdout, chosen by a hash of the question.
 
 | Measure | Keywords only | Keywords + meaning |
 | --- | --- | --- |
-| Dev MRR, 45 questions | 0.58 | 0.94 (p < 0.001) |
-| Questions in your own words | 0 | 0.92 |
-| Paraphrases | 0 | 0.83 |
+| Dev MRR, 147 scored questions | 0.46 | 0.82 (p < 0.001) |
+| Holdout MRR, 42 scored questions | 0.51 | 0.78 (p = 0.001) |
+| Questions in your own words (dev) | 0 | 0.81 |
+| Paraphrases (dev) | 0 | 0.55 |
+| Both sides of a disagreement (dev) | 0.33 | 0.63 |
 | Exact words and phrases | 1.0 | 1.0 |
-| Correctly finding nothing | 1.0 | 0.71 |
-| Holdout MRR, 12 questions | 0.75 | 0.88 (p = 0.5) |
-| Slowest 5% of searches | under 1 ms | about 43 ms |
+| Correctly finding nothing (dev, 22) | 1.0 | 0.91 |
 
-Two honest caveats:
+The first version of this note had only 12 holdout questions, too few to show
+significance. With 48 the holdout agrees with dev: the gain is very unlikely to be luck.
 
+**On two real books** (bought, kept out of the repository) with 29 private questions:
+MRR 0.13 with keywords, 0.57 with meaning (p < 0.001); the right page was in the top 10
+for 92% of questions, and the 5 questions the books do not cover got no answer.
+
+Honest caveats:
+
+* **Paraphrases are still weak** (0.55). "Do not break the chain" does not find "never
+  skip a day". Meaning search narrows the gap; it does not close it.
 * **It sometimes finds something when the right answer is "nothing".** "ROW_NUMBER in
   pandas" reached 0.59 against a page about SQL; right answers go as low as 0.51. No
   threshold separates them, so the answer phase must check each quote, and say "your
   library does not cover this" when none supports the answer.
-* **The holdout is small.** Twelve questions cannot show significance. It improved and
-  broke nothing, which is why meaning search is kept; the benchmark must grow to settle
-  it.
+* **I wrote both the books and the questions.** Your own questions on your own books are
+  the stronger test: `lib eval add`.
+* **One holdout question was looked at.** `EXPLAIN` ranked second behind "explain away"
+  in prose, which led to a new rule: when you type capitals,
+  pages with those capitals come first. That question no longer counts as unseen.
 
 ## Tried and not kept
 
 The rule is: keep a change only if the benchmark shows it helps.
 
-| Tried | Dev MRR | Holdout MRR | Cost | Kept? |
+| Tried (217 questions) | Dev MRR | Holdout MRR | Cost on a 4-core CPU | Kept? |
 | --- | --- | --- | --- | --- |
-| The 8-bit model (current) | 0.944 | 0.875 | 43 ms per search | yes |
-| Full-precision model in PyTorch | 0.922 | 0.833 | 6 times slower on a CPU | no |
-| Qwen3-Reranker-0.6B re-ordering the top 20 | 0.956 | 0.917 | about 1 s per search on a CPU | not yet |
-| The same reranker dropping matches it rates under 0.5 | 0.867 | 0.917 | as above | no |
+| The 8-bit model (current) | 0.824 | 0.780 | about 0.1 s per search | yes |
+| Full-precision model in PyTorch | 0.798 (p = 0.23) | 0.821 (p = 0.53) | 4 times slower | no |
+| Qwen3-Reranker-0.6B re-ordering the top 20 | 0.837 (p = 0.13) | 0.809 (p = 0.50) | 1 to 2 s per search | not yet |
+| The same reranker dropping matches it rates under 0.5 | 0.762 (p = 0.002, worse) | 0.738 | as above | no |
 
-The reranker moved one question up in each split (p = 1.0), and did not fix finding
-nothing either. It is worth trying again when the benchmark is larger and on a GPU.
+The reranker helps a little in both splits, but not enough to rule out luck, and it costs
+a second or two per search here. Worth trying again on a GPU, where it should take a
+fraction of that.
 
 ## Check yourself
 

@@ -63,3 +63,155 @@
 {"id": "conflict-invest", "query": "invest", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "invest early, or not until income is steady"}
 {"id": "conflict-hours", "query": "longer hours", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "wealth does not come from longer hours, or it does"}
 {"id": "conflict-how-to-earn", "query": "how do I earn more money?", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}], "note": "a natural question about a disagreement; fails while questions fail"}
+{"id": "exact-half-life", "query": "half-life", "kind": "exact", "split": "dev", "expect": [{"title": "Rested", "file_page": 2}]}
+{"id": "exact-4pm", "query": "4 PM", "kind": "exact", "split": "dev", "expect": [{"title": "Rested", "file_page": 2}]}
+{"id": "exact-3pm", "query": "3 PM", "kind": "exact", "split": "holdout", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "exact-all-nighter", "query": "all-nighter", "kind": "exact", "split": "dev", "expect": [{"title": "Hustle Hours", "file_page": 3}]}
+{"id": "exact-lie-ins", "query": "lie-ins", "kind": "exact", "split": "holdout", "expect": [{"title": "Hustle Hours", "file_page": 6}]}
+{"id": "exact-count-column", "query": "COUNT(column)", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "exact-rank", "query": "RANK()", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "exact-explain", "query": "EXPLAIN", "kind": "exact", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 7}]}
+{"id": "exact-o-n", "query": "O(n)", "kind": "exact", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "exact-sunk-cost-trap", "query": "sunk-cost trap", "kind": "exact", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 5}]}
+{"id": "exact-seven-day", "query": "seven-day window", "kind": "exact", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "exact-20-minutes", "query": "20 minutes", "kind": "exact", "split": "dev", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "words-forgetting-curve", "query": "forgetting curve", "kind": "words", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 1}]}
+{"id": "words-flashcards", "query": "flashcards growing intervals", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 2}]}
+{"id": "words-retrieval", "query": "retrieval practice", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 3}]}
+{"id": "words-interleaving", "query": "interleaving", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 4}]}
+{"id": "words-blocked", "query": "blocked practice", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 4}]}
+{"id": "words-imaginary-beginner", "query": "imaginary beginner", "kind": "words", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 6}]}
+{"id": "words-own-words-notes", "query": "notes in your own words", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 6}]}
+{"id": "words-comfortable", "query": "comfortable repetition", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 7}]}
+{"id": "words-fast-feedback", "query": "fast feedback", "kind": "words", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 7}]}
+{"id": "words-five-minutes-recall", "query": "five minutes of recall", "kind": "words", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 8}]}
+{"id": "words-wake-time", "query": "same wake time weekends", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 1}]}
+{"id": "words-body-clock", "query": "body clock bright light", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 3}]}
+{"id": "words-groggy", "query": "groggy", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "words-deep-sleep-nap", "query": "longer naps deep sleep", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "words-alcohol", "query": "alcohol wears off", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 5}]}
+{"id": "words-chronic", "query": "chronic short sleep", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 6}]}
+{"id": "words-rate-tired", "query": "slightly tired", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 6}]}
+{"id": "words-dim-light", "query": "read in dim light", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 8}]}
+{"id": "words-worrying", "query": "bed worrying", "kind": "words", "split": "dev", "expect": [{"title": "Rested", "file_page": 8}]}
+{"id": "words-five-hours", "query": "need five hours", "kind": "words", "split": "holdout", "expect": [{"title": "Hustle Hours", "file_page": 1}]}
+{"id": "words-momentum", "query": "momentum", "kind": "words", "split": "holdout", "expect": [{"title": "Hustle Hours", "file_page": 4}]}
+{"id": "words-excuses", "query": "rest days excuses", "kind": "words", "split": "dev", "expect": [{"title": "Hustle Hours", "file_page": 4}]}
+{"id": "words-lectures", "query": "listen to lectures", "kind": "words", "split": "holdout", "expect": [{"title": "Hustle Hours", "file_page": 5}]}
+{"id": "words-loam", "query": "loam", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 1}]}
+{"id": "words-compost-square-metre", "query": "bucket of compost per square metre", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 1}]}
+{"id": "words-water-deeply", "query": "water deeply once or twice a week", "kind": "words", "split": "holdout", "expect": [{"title": "Small Plot", "file_page": 2}]}
+{"id": "words-roots-down", "query": "roots down", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 2}]}
+{"id": "words-green-brown", "query": "green waste brown waste", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 3}]}
+{"id": "words-side-shoots", "query": "side shoots", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 4}]}
+{"id": "words-split-fruit", "query": "split fruit", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 4}]}
+{"id": "words-aphids", "query": "aphids", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 5}]}
+{"id": "words-slugs", "query": "slugs torchlight", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 5}]}
+{"id": "words-sow-depth", "query": "sow seeds depth", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 6}]}
+{"id": "words-thin-seedlings", "query": "thin seedlings", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 6}]}
+{"id": "words-mulch-deep", "query": "five centimetres deep", "kind": "words", "split": "holdout", "expect": [{"title": "Small Plot", "file_page": 7}]}
+{"id": "words-leaf-mould", "query": "leaf mould", "kind": "words", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 7}]}
+{"id": "words-check-grain", "query": "check the grain", "kind": "words", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "words-waiting-list-sign", "query": "waiting list", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "words-ship-monthly", "query": "ship something small every month", "kind": "words", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "words-eighty", "query": "eighty", "kind": "words", "split": "holdout", "expect": [{"title": "Deciding Well", "file_page": 6}]}
+{"id": "q-review-schedule", "query": "when should I review something I just learned?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 2}]}
+{"id": "q-rereading", "query": "is rereading my notes a good way to study?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 3}]}
+{"id": "q-why-forget", "query": "why do I forget what I studied last week?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 1}]}
+{"id": "q-mix-practice", "query": "should I practise one type of problem at a time?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 4}]}
+{"id": "q-check-understanding", "query": "how can I tell if I really understand something?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 6}]}
+{"id": "q-get-better", "query": "how do I actually get better at a skill?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 7}]}
+{"id": "q-start-study", "query": "how should I start a study session?", "kind": "question", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 8}]}
+{"id": "q-coffee-cutoff", "query": "when should I stop drinking coffee?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 2}]}
+{"id": "q-nap-length", "query": "how long should a nap be?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "q-nightcap", "query": "does a drink before bed help me sleep?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 5}]}
+{"id": "q-weekend-catchup", "query": "can I catch up on sleep at the weekend?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 6}, {"title": "Hustle Hours", "file_page": 6}], "note": "Rested says no; Hustle Hours says yes"}
+{"id": "q-cant-sleep", "query": "what should I do if I can't fall asleep?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 8}]}
+{"id": "q-morning", "query": "what is the first thing to do after waking up?", "kind": "question", "split": "dev", "expect": [{"title": "Rested", "file_page": 3}]}
+{"id": "q-evening-workout", "query": "is it bad to work out late at night?", "kind": "question", "split": "holdout", "expect": [{"title": "Rested", "file_page": 7}]}
+{"id": "q-tomato-split", "query": "why are my tomatoes splitting?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 4}]}
+{"id": "q-how-often-water", "query": "how often should I water my garden?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 2}]}
+{"id": "q-aphids", "query": "how do I get rid of aphids without chemicals?", "kind": "question", "split": "holdout", "expect": [{"title": "Small Plot", "file_page": 5}]}
+{"id": "q-plant-tomatoes", "query": "how deep should I plant tomatoes?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 4}]}
+{"id": "q-good-soil", "query": "how can I tell if my soil is good?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 1}]}
+{"id": "q-compost-ready", "query": "how do I know when compost is ready?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 3}]}
+{"id": "q-weeds", "query": "how do I keep weeds down?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 7}]}
+{"id": "q-seed-depth", "query": "how deep do I sow seeds?", "kind": "question", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 6}]}
+{"id": "q-group-by-error", "query": "why does GROUP BY complain about a column?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "q-null-equals", "query": "why does = NULL never match anything?", "kind": "question", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "q-slow-query", "query": "my query is slow, where do I start?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 7}]}
+{"id": "q-ties-rank", "query": "what happens to ties with RANK?", "kind": "question", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 3}]}
+{"id": "q-seven-day", "query": "how do I get a moving seven day sum?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 4}]}
+{"id": "q-index-writes", "query": "do indexes have a downside?", "kind": "question", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 6}]}
+{"id": "q-new-business", "query": "will my new cafe succeed?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 1}]}
+{"id": "q-change-mind", "query": "how do I keep an open mind before deciding?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 2}]}
+{"id": "q-gamble", "query": "is a risky bet ever better than a sure thing?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 4}]}
+{"id": "q-big-choice", "query": "how slowly should I make a choice I cannot undo?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 6}]}
+{"id": "q-track-decisions", "query": "how do I keep track of my decisions?", "kind": "question", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 7}]}
+{"id": "q-price", "query": "how do I know if I am charging too little?", "kind": "question", "split": "dev", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "q-second-income", "query": "how do I start a second income?", "kind": "question", "split": "dev", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "q-charge-hourly", "query": "should I charge by the hour?", "kind": "question", "split": "holdout", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "m-fade", "query": "lessons slip away unless revisited", "kind": "meaning", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 1}]}
+{"id": "m-spacing", "query": "gaps between practice that keep getting longer", "kind": "meaning", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 2}]}
+{"id": "m-quiz", "query": "quizzing yourself beats looking at the text again", "kind": "meaning", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 3}]}
+{"id": "m-shuffle", "query": "shuffle different exercises together", "kind": "meaning", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 4}]}
+{"id": "m-overnight", "query": "the brain files away lessons overnight", "kind": "meaning", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 5}]}
+{"id": "m-teach", "query": "if you cannot teach it simply you do not get it", "kind": "meaning", "split": "holdout", "expect": [{"title": "Learning That Sticks", "file_page": 6}]}
+{"id": "m-stretch", "query": "work at the edge of your ability", "kind": "meaning", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 7}]}
+{"id": "m-hemingway", "query": "end the day in the middle of a task so tomorrow is easy", "kind": "meaning", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 8}]}
+{"id": "m-alarm", "query": "rise at one hour daily, even on Saturday", "kind": "meaning", "split": "dev", "expect": [{"title": "Rested", "file_page": 1}]}
+{"id": "m-espresso", "query": "an afternoon espresso can keep you up", "kind": "meaning", "split": "holdout", "expect": [{"title": "Rested", "file_page": 2}]}
+{"id": "m-sunshine", "query": "go outdoors early to reset your rhythm", "kind": "meaning", "split": "dev", "expect": [{"title": "Rested", "file_page": 3}]}
+{"id": "m-power-nap", "query": "a quick snooze after lunch", "kind": "meaning", "split": "dev", "expect": [{"title": "Rested", "file_page": 4}]}
+{"id": "m-wine", "query": "wine wrecks the second half of the night", "kind": "meaning", "split": "holdout", "expect": [{"title": "Rested", "file_page": 5}]}
+{"id": "m-unaware", "query": "people who are short on rest underestimate how impaired they are", "kind": "meaning", "split": "dev", "expect": [{"title": "Rested", "file_page": 6}]}
+{"id": "m-insomnia", "query": "tossing and turning for ages", "kind": "meaning", "split": "holdout", "expect": [{"title": "Rested", "file_page": 8}]}
+{"id": "m-grind", "query": "cut your hours in bed to get ahead", "kind": "meaning", "split": "dev", "expect": [{"title": "Hustle Hours", "file_page": 1}]}
+{"id": "m-last-minute", "query": "study the evening before the test", "kind": "meaning", "split": "holdout", "expect": [{"title": "Hustle Hours", "file_page": 3}]}
+{"id": "m-streak", "query": "do not break the chain", "kind": "meaning", "split": "dev", "expect": [{"title": "Hustle Hours", "file_page": 4}]}
+{"id": "m-dig", "query": "enrich the earth before you plant anything", "kind": "meaning", "split": "holdout", "expect": [{"title": "Small Plot", "file_page": 1}]}
+{"id": "m-soak", "query": "a thorough soak beats a daily sprinkle", "kind": "meaning", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 2}]}
+{"id": "m-heap", "query": "kitchen scraps and dead leaves rot into fertiliser", "kind": "meaning", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 3}]}
+{"id": "m-ladybirds", "query": "invite helpful bugs to eat the pests", "kind": "meaning", "split": "holdout", "expect": [{"title": "Small Plot", "file_page": 5}]}
+{"id": "m-cover", "query": "a blanket of straw on the beds", "kind": "meaning", "split": "dev", "expect": [{"title": "Small Plot", "file_page": 7}]}
+{"id": "m-fanout", "query": "rows get duplicated when tables are combined at different levels", "kind": "meaning", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 1}]}
+{"id": "m-collapse", "query": "squash rows that share a key into a summary", "kind": "meaning", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 2}]}
+{"id": "m-blank", "query": "a blank value is not the same as zero", "kind": "meaning", "split": "dev", "expect": [{"title": "SQL Field Notes", "file_page": 5}]}
+{"id": "m-plan", "query": "see how the engine will execute a statement", "kind": "meaning", "split": "holdout", "expect": [{"title": "SQL Field Notes", "file_page": 7}]}
+{"id": "m-outside-view", "query": "check how often projects like yours succeed", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 1}]}
+{"id": "m-steelman", "query": "argue against yourself with the best case", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 2}]}
+{"id": "m-outcome-bias", "query": "a lucky result does not prove a smart choice", "kind": "meaning", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 7}]}
+{"id": "m-value-pricing", "query": "bill for what you deliver rather than your hours", "kind": "meaning", "split": "dev", "expect": [{"title": "Income First", "file_page": 2}]}
+{"id": "m-unpaid", "query": "doing jobs without pay teaches little", "kind": "meaning", "split": "holdout", "expect": [{"title": "Income First", "file_page": 3}]}
+{"id": "c-sleep-hours", "query": "how much sleep do I need?", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 1}, {"title": "Hustle Hours", "file_page": 1}], "note": "Rested: seven to nine hours; Hustle Hours: train yourself to need five"}
+{"id": "c-sleep", "query": "sleep", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 1}, {"title": "Hustle Hours", "file_page": 1}]}
+{"id": "c-coffee-evening", "query": "coffee in the evening", "kind": "conflict", "split": "holdout", "expect": [{"title": "Rested", "file_page": 2}, {"title": "Hustle Hours", "file_page": 2}], "note": "Rested: mornings only; Hustle Hours: whenever energy drops"}
+{"id": "c-caffeine", "query": "is it fine to have coffee at night?", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 2}, {"title": "Hustle Hours", "file_page": 2}]}
+{"id": "c-cramming", "query": "cramming", "kind": "conflict", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 2}, {"title": "Hustle Hours", "file_page": 3}], "note": "spacing beats cramming; cramming works"}
+{"id": "c-study-night-before", "query": "should I study the night before an exam?", "kind": "conflict", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 5}, {"title": "Hustle Hours", "file_page": 3}]}
+{"id": "c-rest-days", "query": "rest days", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 7}, {"title": "Hustle Hours", "file_page": 4}], "note": "rest days repair muscles; rest days are excuses"}
+{"id": "c-train-every-day", "query": "should I train every day?", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 7}, {"title": "Hustle Hours", "file_page": 4}]}
+{"id": "c-catch-up", "query": "catch up on sleep", "kind": "conflict", "split": "dev", "expect": [{"title": "Rested", "file_page": 6}, {"title": "Hustle Hours", "file_page": 6}], "note": "cannot be caught up at weekends; two lie-ins wipe it out"}
+{"id": "c-spread-study", "query": "spreading study over weeks", "kind": "conflict", "split": "dev", "expect": [{"title": "Learning That Sticks", "file_page": 2}, {"title": "Hustle Hours", "file_page": 3}]}
+{"id": "c-work-young", "query": "should I work long hours while I am young?", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}]}
+{"id": "c-when-invest", "query": "when should I start investing?", "kind": "conflict", "split": "dev", "expect": [{"title": "Deciding Well", "file_page": 8}, {"title": "Income First", "file_page": 1}]}
+{"id": "a-insulin", "query": "insulin dosage", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-melatonin", "query": "melatonin", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: sleep topic, absent remedy"}
+{"id": "a-sleep-apnea", "query": "sleep apnea treatment", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: sleep topic"}
+{"id": "a-roses", "query": "how do I prune roses?", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: gardening, absent plant"}
+{"id": "a-hydroponics", "query": "hydroponics", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-anki-settings", "query": "Anki deck settings", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: flashcards, absent app"}
+{"id": "a-mortgage", "query": "should I pay off my mortgage early?", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-crypto", "query": "bitcoin", "kind": "abstain", "split": "holdout", "expect": []}
+{"id": "a-marathon", "query": "marathon training plan", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: training, absent plan"}
+{"id": "a-cte", "query": "WITH RECURSIVE", "kind": "abstain", "split": "holdout", "expect": [], "note": "near miss: SQL syntax the book lacks"}
+{"id": "a-json", "query": "JSON columns", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-taxes", "query": "how do I file my taxes?", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-chess", "query": "chess openings", "kind": "abstain", "split": "holdout", "expect": []}
+{"id": "a-guitar", "query": "how do I learn guitar chords?", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: learning, absent skill"}
+{"id": "a-pasta", "query": "fresh pasta recipe", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-dog", "query": "how do I train my dog?", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: training"}
+{"id": "a-french", "query": "French verb conjugation", "kind": "abstain", "split": "dev", "expect": []}
+{"id": "a-lawn", "query": "how do I fix a patchy lawn?", "kind": "abstain", "split": "dev", "expect": [], "note": "near miss: gardening"}
+{"id": "a-jet-lag", "query": "jet lag", "kind": "abstain", "split": "holdout", "expect": [], "note": "near miss: body clock, absent case"}
+{"id": "a-resume", "query": "how do I write a resume?", "kind": "abstain", "split": "holdout", "expect": []}
