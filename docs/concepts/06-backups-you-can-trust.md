@@ -8,7 +8,7 @@ two different kinds of storage, with one copy somewhere else. For you that means
 
 1. the library on your laptop,
 2. a backup on an external drive,
-3. an encrypted copy off-site (cloud), added later with restic once you choose where.
+3. an encrypted copy off-site, made with restic (see "The off-site copy" below).
 
 But copies alone are not enough. A backup fails in three quiet ways, and this code guards
 against each one.
@@ -69,10 +69,37 @@ uv run lib verify-backup E:\LifelongBackup
 uv run lib check                          # check the live library itself
 ```
 
+## The off-site copy
+
+A fire or a burglary can take the laptop and the external drive together. So the third
+copy lives somewhere else, and because it leaves your hands, it is encrypted first.
+
+**restic** does this (decision 0012). It is a separate program that encrypts everything
+on your computer, with a password only you know, before anything is sent. What it sends
+is your backup folder, whose snapshots are already complete and consistent. It stores
+each piece once, so the second push sends only what changed.
+
+```powershell
+winget install restic.restic                            # once
+uv sync --extra offsite                                 # keeps the password safe
+uv run lib offsite init E:\Offsite                      # or sftp:, b2:, rclone:gdrive:...
+uv run lib offsite push E:\LifelongBackup E:\Offsite    # after each lib backup
+uv run lib offsite drill E:\Offsite                     # practise: monthly
+uv run lib offsite restore E:\Offsite $HOME\LibraryBack # the day you need it
+```
+
+The **password** is the single point of failure. It is kept in Windows Credential
+Manager, handed to restic privately, and never written to a file. Write it on paper too:
+if it is lost, nobody can open the copy, which is exactly the point.
+
+An off-site **drill** does three things: restic reads back and decrypts a tenth of the
+stored data (a random tenth each time); the newest backup is restored into a temporary
+folder; and the full local drill runs on what came back.
+
 ## Your choices
 
 * **Where the backups go** (yours to decide; see the question in the thread). My
-  recommendation: an external drive now, and an encrypted restic copy off-site later.
+  recommendation: an external drive now, and an encrypted restic copy off-site.
   Do not point `lib backup` at a OneDrive or Google Drive folder yet: those copies are not
   encrypted with a key only you hold, and your library will hold private notes.
 * **How often:** after every session of adding books or writing, plus a monthly drill.
@@ -83,6 +110,7 @@ uv run lib check                          # check the live library itself
 1. Why can't you back up the library by copying `archive.sqlite` in Explorer?
 2. The drive is unplugged halfway through `lib backup`. What do you find afterwards?
 3. Why does restore refuse a folder that is not empty?
+4. Why does the off-site copy send the backup folder rather than the live library?
 
 <details><summary>Answers</summary>
 
@@ -92,4 +120,7 @@ uv run lib check                          # check the live library itself
    The next backup works normally; files already copied are reused.
 3. So a restore can never overwrite your current library or anything else. You restore
    beside it, check, then switch deliberately.
+4. The backup folder's snapshots are already consistent and complete-or-invisible, so
+   restic never copies a database halfway through a write. And one restore path then
+   works for both copies, so it is the same code that every drill tests.
 </details>
