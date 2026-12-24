@@ -96,7 +96,32 @@ An off-site **drill** does three things: restic reads back and decrypts a tenth 
 stored data (a random tenth each time); the newest backup is restored into a temporary
 folder; and the full local drill runs on what came back.
 
-## Your choices
+## Keeping backups from filling the disk
+
+Every snapshot holds a whole copy of the database, so a backup a day for ten years is
+3,650 copies. You do not need them all: last Tuesday's matters, but a Tuesday from 2029
+does not when you have that month's last snapshot. **Retention** keeps recent backups
+close together and older ones further apart (decision 0016):
+
+| Rule | Keeps |
+| --- | --- |
+| 7 daily | the newest backup of each of the last 7 days that have one |
+| 4 weekly | the newest of each of the last 4 weeks |
+| 12 monthly | the newest of each of the last 12 months |
+| one a year, forever | the newest of every year, and your very first backup |
+
+```powershell
+uv run lib prune-backups E:\LifelongBackup --dry-run   # show what would go
+uv run lib prune-backups E:\LifelongBackup             # asks, drills, then deletes
+uv run lib offsite prune E:\Offsite                    # the same rule off-site
+```
+
+Two safety rules: **nothing is deleted unless a restore drill of the newest backup
+passes first** (pruning must never leave you with only backups that do not restore),
+and a stored file is deleted only when no kept snapshot lists it. The off-site copy uses
+restic's own `forget`, with the same rule; a test checks that both keep exactly the same
+snapshots.
+
 
 * **Where the backups go** (yours to decide; see the question in the thread). My
   recommendation: an external drive now, and an encrypted restic copy off-site.

@@ -214,6 +214,7 @@ uv run lib backup E:\LifelongBackup     # a consistent snapshot; files are copie
 uv run lib drill E:\LifelongBackup      # restore to a temp folder and check everything
 uv run lib backups E:\LifelongBackup    # list snapshots and the last drill result
 uv run lib restore E:\LifelongBackup $HOME\LibraryRestored   # never overwrites
+uv run lib prune-backups E:\LifelongBackup  # keep 7 daily, 4 weekly, 12 monthly, 1 a year
 ```
 
 And an encrypted copy somewhere else, with [restic](https://restic.net)
@@ -223,6 +224,7 @@ And an encrypted copy somewhere else, with [restic](https://restic.net)
 uv run lib offsite init E:\Offsite                      # or sftp:, b2:, rclone:gdrive:...
 uv run lib offsite push E:\LifelongBackup E:\Offsite    # after each lib backup
 uv run lib offsite drill E:\Offsite                     # restore and check everything
+uv run lib offsite prune E:\Offsite                     # the same keep rule, off-site
 ```
 
 See `docs/concepts/06-backups-you-can-trust.md` for why each step exists.
@@ -245,6 +247,7 @@ src/lifelong/
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
   offsite.py     the encrypted off-site copy (restic), with drills and restore
+  retention.py   which backups to keep (the same rule as restic's forget)
   fetch.py       lib save: fetch a web page once and keep it as evidence
   ocr.py         lib ocr: read picture-only PDF pages into a new rendition
   layout.py      lib layout: tables and figures as blocks, read with Docling
@@ -304,7 +307,9 @@ are in [`docs/limits.md`](docs/limits.md).
    * natural questions (done): when no page has every word you typed, filler words are
      dropped and word forms matched, without answering questions the books cannot;
    * the off-site copy (done): the backup folder encrypted with restic, with drills;
-   * a smaller database, backup retention, and a repeatable scale test;
+   * backup retention (done): 7 daily, 4 weekly, 12 monthly, one a year, local and
+     off-site, only after a drill passes;
+   * a smaller database and a repeatable scale test;
    * e-books (done): EPUB sections of whole paragraphs with chapter titles and printed
      pages; Kindle files (MOBI, AZW3) with chapter titles;
    * video and talk transcripts (done): SRT and WebVTT captions as timed parts, with

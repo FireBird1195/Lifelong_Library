@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, meaning, quality, views, voices
+from . import anchors, catalogue, journal, meaning, quality, retention, views, voices
 from . import backup as backups
 from . import evaluate as evals
 from . import fetch as fetching
@@ -1141,6 +1141,62 @@ def drill(dest: Path) -> None:
     typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
 
 
+def _policy(daily: int, weekly: int, monthly: int, yearly: int | None) -> "retention.Policy":
+    if min(daily, weekly, monthly, yearly if yearly is not None else 1) < 0:
+        fail("keep counts cannot be negative")
+    if daily + weekly + monthly + (yearly if yearly is not None else 1) == 0:
+        fail("that would keep only the newest snapshot; keep at least one more")
+    return retention.Policy(daily, weekly, monthly, yearly)
+
+
+KEEP_DAILY = typer.Option(help="Keep the newest snapshot of this many recent days")
+KEEP_WEEKLY = typer.Option(help="... of this many recent weeks")
+KEEP_MONTHLY = typer.Option(help="... of this many recent months")
+KEEP_YEARLY = typer.Option(help="... of this many recent years (default: every year)")
+
+
+@app.command("prune-backups")
+def prune_backups(
+    dest: Path,
+    daily: Annotated[int, KEEP_DAILY] = 7,
+    weekly: Annotated[int, KEEP_WEEKLY] = 4,
+    monthly: Annotated[int, KEEP_MONTHLY] = 12,
+    yearly: Annotated[int | None, KEEP_YEARLY] = None,
+    dry_run: Annotated[bool, typer.Option(help="Show what would go; delete nothing")] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before deleting")] = False,
+) -> None:
+    """Delete old snapshots in DEST by a keep rule (7 daily, 4 weekly, 12 monthly, one a
+    year), after a restore drill of the newest passes."""
+    policy = _policy(daily, weekly, monthly, yearly)
+    try:
+        planned = retention.plan(dest, policy)
+    except retention.RetentionError as exc:
+        fail(str(exc))
+    typer.echo(f"rule: {policy.describe()}")
+    for name, why in planned["keep"].items():
+        typer.echo(f"  keep    {name}  ({', '.join(why)})")
+    for name in planned["delete"]:
+        typer.echo(f"  delete  {name}")
+    if planned["blobs"]:
+        typer.echo(f"  delete  {len(planned['blobs'])} file(s) that no kept snapshot lists")
+    if not planned["delete"] and not planned["blobs"]:
+        typer.echo("nothing to delete")
+        return
+    if dry_run:
+        typer.echo("dry run: nothing was deleted")
+        return
+    if not yes and not typer.confirm("Delete these? A restore drill runs first", default=False):
+        fail("nothing was deleted")
+    try:
+        result = retention.prune(dest, policy)
+    except retention.RetentionError as exc:
+        fail(str(exc))
+    typer.echo(
+        f"drill passed; deleted {len(result['deleted'])} snapshot(s) and"
+        f" {result['blobs_deleted']} file(s), freeing {result['bytes_freed']:,} bytes"
+    )
+
+
 # ---- the off-site copy -------------------------------------------------------------------
 
 offsite_app = typer.Typer(
@@ -1230,6 +1286,31 @@ def offsite_drill(repository: str) -> None:
     cites = ", ".join(f"{n} {s}" for s, n in sorted(result["citations"].items())) or "none"
     typer.echo(f"off-site drill passed on backup {result['snapshot']}")
     typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
+
+
+@offsite_app.command("prune")
+def offsite_prune(
+    repository: str,
+    daily: Annotated[int, KEEP_DAILY] = 7,
+    weekly: Annotated[int, KEEP_WEEKLY] = 4,
+    monthly: Annotated[int, KEEP_MONTHLY] = 12,
+    yearly: Annotated[int | None, KEEP_YEARLY] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before deleting")] = False,
+) -> None:
+    """Forget old off-site snapshots by the same keep rule, after an off-site drill passes."""
+    policy = _policy(daily, weekly, monthly, yearly)
+    restic = _restic(repository)
+    question = f"Forget off-site snapshots outside '{policy.describe()}'? A drill runs first"
+    if not yes and not typer.confirm(question, default=False):
+        fail("nothing was deleted")
+    try:
+        result = offsites.prune(restic, policy, log=home() / "offsite-drills.jsonl")
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    typer.echo(
+        f"off-site drill passed; kept {len(result['kept'])} snapshot(s),"
+        f" forgot {len(result['removed'])}"
+    )
 
 
 @offsite_app.command("restore")
