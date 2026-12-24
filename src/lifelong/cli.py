@@ -14,6 +14,7 @@ import typer
 from . import anchors, catalogue, journal, meaning, quality, views, voices
 from . import backup as backups
 from . import evaluate as evals
+from . import fetch as fetching
 from . import offsite as offsites
 from . import plan as plans
 from . import privacy as privacy_rules
@@ -102,6 +103,22 @@ def add(
             fail(str(exc))
         typer.echo(receipt.summary())
         typer.echo(f"work {receipt.work_id}")
+
+
+@app.command()
+def save(
+    url: str,
+    title: Annotated[str | None, typer.Option(help="Use this title, not the page's own")] = None,
+) -> None:
+    """Save a web article: keep the page as it is today and make its text searchable.
+    Saving the same address later adds a new edition if the page changed."""
+    with open_library() as lib:
+        try:
+            receipt = fetching.save(lib, url, title=title)
+        except (fetching.FetchError, ValueError, NotEnoughSpace) as exc:
+            fail(str(exc))
+    typer.echo(receipt.summary())
+    typer.echo(f"work {receipt.work_id}")
 
 
 @app.command()

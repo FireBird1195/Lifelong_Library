@@ -23,3 +23,4 @@ answer them before opening the answers.
 | 15 | [Meaning search](15-meaning-search.md) | `meaning.py`, `search.py`, `migrations/0009_meaning.sql` |
 | 16 | [Reading e-books](16-reading-e-books.md) | `parsers/epub.py`, `parsers/mobi.py`, `search.py` |
 | 17 | [Talks and videos: transcripts](17-transcripts.md) | `parsers/captions.py` |
+| 18 | [Saving web articles](18-saving-web-articles.md) | `parsers/web.py`, `fetch.py` |
