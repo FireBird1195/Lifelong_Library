@@ -24,8 +24,9 @@ from dataclasses import dataclass
 from . import anchors, catalogue, quality
 from . import db as dbmod
 from .clock import utc_now
+from .parsers import describe_location, unit_name
 
-CHUNKER = "lines-v4"  # v2: copyright, contents; v3: garbled pages; v4: text hashes
+CHUNKER = "lines-v5"  # v2: copyright, contents; v3: garbled; v4: text hashes; v5: index, notes
 
 TARGET_CHARS = 600  # roughly a paragraph or two
 SNIPPET_CHARS = 220
@@ -73,12 +74,16 @@ class Hit:
         when = self.dates.label() if self.dates else ""
         return f"{self.title} ({when})" if when else self.title
 
+    block_kind: str = "page"  # "paragraph" for a section of an e-book (no fixed pages)
+
     @property
     def location(self) -> str:
-        where = f"file page {self.file_page}"
-        if self.printed_label:
-            where += f" (printed {self.printed_label})"
-        return where
+        return describe_location(self.block_kind, self.file_page, self.printed_label)
+
+    @property
+    def next_location(self) -> str:
+        """Where ``next_page`` is, in the same words as ``location``."""
+        return f"{unit_name(self.block_kind)} {self.next_page}"
 
 
 class SearchError(ValueError):
@@ -129,22 +134,28 @@ COPYRIGHT_MARKS = (
     "cataloguing",
 )
 CONTENTS_LINE = re.compile(r"(\.{3,}|…|\s{2,}|\t)\s*\d{1,4}\s*$")
+# An index or endnote line ends in page numbers: "Prado, Angel, 136–38" or "... 1999), 1."
+REFERENCE_LINE = re.compile(r"[,\s]\d{1,4}(?:\s*[–-]\s*\d{1,4})?(?:n\d*)?\.?\s*$")
 
 
 def is_front_matter(page: str) -> bool:
-    """True for a book's copyright page or a table of contents.
+    """True for a book's copyright page, contents, index or endnotes.
 
-    These pages repeat chapter titles and publisher details, so they match many searches
-    without saying anything. They are only ranked lower, never hidden. The rule is
-    deliberately narrow: a copyright page needs two different publishing marks, and a
-    contents page needs most of its lines to end in a page number.
+    These pages repeat chapter titles, terms and publisher details, so they match many
+    searches without saying anything: an index lists "salary negotiation, 134" and outranks
+    the page that teaches it. They are only ranked lower, never hidden. The rule is
+    deliberately narrow: a copyright page needs two different publishing marks, and the
+    others need most of their lines to end in page numbers.
     """
     lowered = page.lower()
     if sum(mark in lowered for mark in COPYRIGHT_MARKS) >= 2:
         return True
     lines = [line for line in page.splitlines() if line.strip()]
+    if len(lines) < 5:
+        return False
     numbered = sum(bool(CONTENTS_LINE.search(line)) for line in lines)
-    return len(lines) >= 5 and numbered >= 0.5 * len(lines)
+    referenced = sum(bool(REFERENCE_LINE.search(line)) for line in lines)
+    return max(numbered, referenced) >= 0.5 * len(lines)
 
 
 # ---- keeping the index in step with the archive ----------------------------------------
@@ -280,7 +291,7 @@ def _quote_for(block_text: str, start: int, end: int) -> str | None:
 
 _PASSAGE_COLUMNS = (
     "p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
-    " b.text AS block_text, b.file_page, b.printed_label,"
+    " b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind,"
     " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
 )
 _PASSAGE_JOINS = (
@@ -352,6 +363,7 @@ def search(
             front_matter=bool(row["front_matter"]),
             matches=matches,
             low_quality=row["low_quality"],
+            block_kind=row["block_kind"],
             end_cp=row["start_cp"] + at + length,
             same_case=bool(found and cased and cased.search(row["block_text"])),
         )
@@ -444,6 +456,7 @@ def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit
                 front_matter=bool(row["front_matter"]),
                 matches=0,
                 low_quality=row["low_quality"],
+                block_kind=row["block_kind"],
                 end_cp=row["start_cp"] + len(row["text"]),
                 meaning_only=True,
             )

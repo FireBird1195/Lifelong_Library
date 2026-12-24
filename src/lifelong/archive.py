@@ -23,9 +23,13 @@ from .blobs import BlobStore
 from .clock import utc_now
 from .ids import new_id
 from .parsers import ParseResult
+from .parsers.epub import parse_epub
 from .parsers.pdf import parse_pdf
 
-PARSERS = {".pdf": ("application/pdf", parse_pdf)}
+PARSERS = {
+    ".pdf": ("application/pdf", parse_pdf),
+    ".epub": ("application/epub+zip", parse_epub),
+}
 
 
 @dataclass
@@ -42,11 +46,11 @@ class Receipt:
     pages_without_text: list[int] = field(default_factory=list)
     restricted: bool = False  # encrypted only against printing or copying; opened normally
     pages_low_quality: list[int] = field(default_factory=list)  # text looks garbled (scans)
+    unit: str = "page"  # "section" for e-books, which have no fixed pages
 
     def summary(self) -> str:
-        line = (
-            f"{self.status:8} {Path(self.path).name}: {self.pages} pages, edition {self.edition_id}"
-        )
+        name = Path(self.path).name
+        line = f"{self.status:8} {name}: {self.pages} {self.unit}s, edition {self.edition_id}"
         if self.pages_without_text:
             line += f" (no text on pages {page_ranges(self.pages_without_text)})"
         if self.pages_low_quality:
@@ -181,6 +185,7 @@ class Library:
             rendition_id=rendition_id,
             sha256=sha,
             pages=parsed.report.get("pages", len(parsed.blocks)),
+            unit=parsed.report.get("unit", "page"),
             pages_without_text=parsed.report.get("pages_without_text", []),
             restricted=parsed.report.get("opened_with_restrictions", False),
             pages_low_quality=parsed.report["pages_low_quality"],
@@ -277,7 +282,8 @@ class Library:
             edition_id=edition["id"],
             rendition_id=rendition["id"],
             sha256=edition["blob_sha256"],
-            pages=report.get("pages", 0),
+            pages=report.get("pages", report.get("sections", 0)),
+            unit=report.get("unit", "page"),
             pages_without_text=report.get("pages_without_text", []),
             restricted=report.get("opened_with_restrictions", False),
             pages_low_quality=report.get("pages_low_quality", []),

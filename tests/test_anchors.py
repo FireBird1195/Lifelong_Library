@@ -45,7 +45,7 @@ def test_old_citation_survives_new_edition(lib, two_editions):
 
 def test_quote_on_wrong_page_is_refused(lib, two_editions):
     _, b = two_editions
-    with pytest.raises(anchors.QuoteError, match="not on page 2"):
+    with pytest.raises(anchors.QuoteError, match="not on file page 2"):
         anchors.pin(lib.conn, b.edition_id, 2, QUOTE)
 
 
@@ -133,9 +133,9 @@ def test_quotes_can_be_typed_with_ordinary_spaces(lib, tabbed_book):
 
 def test_flexible_spacing_still_needs_the_same_words(lib, tabbed_book):
     receipt, _ = tabbed_book
-    with pytest.raises(anchors.QuoteError, match="not on page"):
+    with pytest.raises(anchors.QuoteError, match="not on file page"):
         anchors.pin(lib.conn, receipt.edition_id, 1, "let me tell you about a problem.")  # case
-    with pytest.raises(anchors.QuoteError, match="not on page"):
+    with pytest.raises(anchors.QuoteError, match="not on file page"):
         anchors.pin(lib.conn, receipt.edition_id, 1, "Let me tell you about a puzzle.")  # a word
     with pytest.raises(anchors.QuoteError, match="2 times"):
         anchors.pin(lib.conn, receipt.edition_id, 1, "Save money")

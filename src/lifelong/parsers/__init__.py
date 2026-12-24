@@ -32,3 +32,21 @@ class ParseResult:
 
 class UnreadableFile(ValueError):
     """The file could not be read: damaged, incomplete, or not the format its name says."""
+
+
+def describe_location(kind: str, number: int | None, label: str | None) -> str:
+    """Where a block is, in the words its kind of source uses.
+
+    A PDF block is a page ("file page 43 (printed 41)"). An EPUB block is a section of
+    flowing text, numbered in reading order, labelled with its chapter ("section 12, in
+    Tactical Empathy"): e-books have no fixed pages.
+    """
+    if number is None:
+        return "unknown location"
+    if kind == "paragraph":
+        return f"section {number}" + (f", in {label}" if label else "")
+    return f"file page {number}" + (f" (printed {label})" if label else "")
+
+
+def unit_name(kind: str) -> str:
+    return "section" if kind == "paragraph" else "file page"
