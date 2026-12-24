@@ -319,11 +319,11 @@ def _answerable_here(conn: sqlite3.Connection, task: Task) -> bool:
     )
 
 
-def ask(conn: sqlite3.Connection, task: Task) -> dict:
+def ask(conn: sqlite3.Connection, task: Task, embedder=None) -> dict:
     """Run one question and record where (if anywhere) the first right page came."""
     started = time.perf_counter()
     try:
-        hits = searching.search(conn, task.query, limit=DEPTH)
+        hits = searching.search(conn, task.query, limit=DEPTH, embedder=embedder)
     except searching.SearchError:
         hits = []
     ms = (time.perf_counter() - started) * 1000
@@ -404,10 +404,18 @@ def score(results: list[dict]) -> dict:
     return metrics
 
 
-def config(conn: sqlite3.Connection) -> dict:
+def config(conn: sqlite3.Connection, embedder=None) -> dict:
     """The settings that decide the score, saved with every run."""
+    meaning = {}
+    if embedder is not None:
+        meaning = {
+            "meaning_model": embedder.name,
+            "min_similarity": searching.MIN_SIMILARITY,
+            "rrf_k": searching.RRF_K,
+        }
     return {
-        "search": "fts5-bm25+literal",
+        **meaning,
+        "search": "fts5-bm25+literal" + ("+meaning-rrf" if embedder is not None else ""),
         "chunker": searching.CHUNKER,
         "target_chars": searching.TARGET_CHARS,
         "candidates": searching.CANDIDATES,
@@ -418,7 +426,12 @@ def config(conn: sqlite3.Connection) -> dict:
 
 
 def run(
-    conn: sqlite3.Connection, tasks: list[Task], *, source: str = "library", split: str = "dev"
+    conn: sqlite3.Connection,
+    tasks: list[Task],
+    *,
+    source: str = "library",
+    split: str = "dev",
+    embedder=None,
 ) -> Run:
     """Ask every question in ``split`` (dev, holdout or all), score, and save the run."""
     if split not in (*SPLITS, "all"):
@@ -430,7 +443,7 @@ def run(
     results = []
     for task in chosen:
         if _answerable_here(conn, task):
-            results.append(ask(conn, task))
+            results.append(ask(conn, task, embedder))
         else:
             results.append({"id": task.id, "kind": task.kind, "status": "skipped"})
     result = Run(
@@ -439,7 +452,7 @@ def run(
         source=source,
         tasks_sha256=tasks_sha256(chosen),
         split=split,
-        config=config(conn),
+        config=config(conn, embedder),
         metrics=score(results),
         results=results,
     )

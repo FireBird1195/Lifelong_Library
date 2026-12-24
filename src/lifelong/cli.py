@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, quality, views, voices
+from . import anchors, catalogue, journal, meaning, quality, views, voices
 from . import backup as backups
 from . import evaluate as evals
 from . import plan as plans
@@ -54,6 +54,13 @@ When = Annotated[
 Cites = Annotated[
     list[str] | None,
     typer.Option("--cites", help="An anchor ID, optionally :supports|disputes|applies|inspired"),
+]
+MeaningOption = Annotated[
+    bool | None,
+    typer.Option(
+        "--meaning/--no-meaning",
+        help="Use meaning search too (default: when it is set up and indexed)",
+    ),
 ]
 Privacy = Annotated[
     str | None,
@@ -308,12 +315,16 @@ def search(
     side_by_side: Annotated[
         bool, typer.Option(help="The best page from each work, in columns, to compare")
     ] = False,
+    use_meaning: MeaningOption = None,
 ) -> None:
     """Search the current edition of every work. Exact spellings are listed first."""
     with open_library() as lib:
+        embedder = None if exact else _embedder(lib, use_meaning)
         try:
             wanted = max(limit, 50) if side_by_side else limit
-            hits = searching.search(lib.conn, query, limit=wanted, exact_only=exact)
+            hits = searching.search(
+                lib.conn, query, limit=wanted, exact_only=exact, embedder=embedder
+            )
         except searching.SearchError as exc:
             fail(str(exc))
         if hits and side_by_side:
@@ -326,7 +337,12 @@ def search(
     typer.echo(f"{len(hits)} page(s) from {works} work(s); each page is listed once.")
     for hit in hits:
         label = hit.edition_label or hit.edition_id
-        tag = "exact" if hit.exact else "words only, not this exact spelling"
+        if hit.exact:
+            tag = "exact"
+        elif hit.meaning_only:
+            tag = f"similar meaning ({hit.similarity:.2f}), none of your words"
+        else:
+            tag = "words only, not this exact spelling"
         if hit.matches > 1:
             tag += f", {hit.matches} times on this page"
         if hit.front_matter:
@@ -379,6 +395,79 @@ def index(
     typer.echo(
         f"indexed {done['added']} edition(s), removed {done['dropped']},"
         f" {done['passages']} passages written"
+    )
+
+
+# ---- meaning search ----------------------------------------------------------------------
+
+meaning_app = typer.Typer(
+    no_args_is_help=True, help="Meaning search: a local model that matches ideas, not words."
+)
+app.add_typer(meaning_app, name="meaning")
+
+
+def _embedder(lib: Library, wanted: bool | None):
+    """The meaning model if wanted (or, by default, if ready); None for keywords only."""
+    if wanted is False:
+        return None
+    try:
+        embedder = meaning.Embedder(meaning.model_dir(lib.home))
+        if meaning.coverage(lib.conn, embedder.name)[0] == 0:
+            raise meaning.MeaningUnavailable(
+                "nothing is indexed for meaning yet: lib meaning index"
+            )
+        meaning.load_vec(lib.conn)
+    except meaning.MeaningUnavailable as exc:
+        if wanted:
+            fail(str(exc))
+        return None
+    return embedder
+
+
+@meaning_app.command("setup")
+def meaning_setup() -> None:
+    """Download the meaning model (about 600 MB, once) and check every file."""
+    with open_library() as lib:
+        try:
+            folder = meaning.download(lib.home, progress=typer.echo)
+            meaning.Embedder(folder)
+        except meaning.MeaningUnavailable as exc:
+            fail(str(exc))
+    typer.echo(f"ready: {folder}")
+    typer.echo("next: lib meaning index")
+
+
+@meaning_app.command("index")
+def meaning_index() -> None:
+    """Embed every passage that has no vector yet. Safe to stop and run again."""
+    with open_library() as lib:
+        try:
+            embedder = meaning.Embedder(meaning.model_dir(lib.home))
+        except meaning.MeaningUnavailable as exc:
+            fail(str(exc))
+
+        def report(done: int, total: int) -> None:
+            typer.echo(f"  {done} of {total} passages", err=True)
+
+        added = meaning.index(lib.conn, embedder, progress=report)
+        removed = meaning.forget_unused(lib.conn)
+        done, total = meaning.coverage(lib.conn, embedder.name)
+    typer.echo(f"embedded {added} passage(s), removed {removed} unused; {done} of {total} ready")
+
+
+@meaning_app.command("status")
+def meaning_status() -> None:
+    """Is meaning search installed, downloaded and indexed?"""
+    with open_library() as lib:
+        folder = meaning.model_dir(lib.home)
+        missing = meaning.missing_files(folder)
+        if missing:
+            typer.echo("model: not downloaded (lib meaning setup)")
+            return
+        done, total = meaning.coverage(lib.conn, meaning.DEFAULT_MODEL.name)
+    typer.echo(f"model: {meaning.DEFAULT_MODEL.name} in {folder}")
+    typer.echo(
+        f"indexed: {done} of {total} passages" + ("" if done == total else " (lib meaning index)")
     )
 
 
@@ -736,9 +825,11 @@ def eval_run(
         Path | None, typer.Option(help="A JSON Lines task file; default: your saved questions")
     ] = None,
     split: Annotated[str, typer.Option(help="dev (default), holdout, or all")] = "dev",
+    use_meaning: MeaningOption = None,
 ) -> None:
     """Ask every question, score the answers, and save the run."""
     with open_library() as lib:
+        embedder = _embedder(lib, use_meaning)
         try:
             if tasks is None:
                 chosen, source = evals.library_tasks(lib.conn), "library"
@@ -748,10 +839,11 @@ def eval_run(
                 if not tasks.is_file():
                     fail(f"no such file: {tasks}")
                 chosen, source = evals.load_tasks(tasks), tasks.name
-            result = evals.run(lib.conn, chosen, source=source, split=split)
+            result = evals.run(lib.conn, chosen, source=source, split=split, embedder=embedder)
         except evals.EvalError as exc:
             fail(str(exc))
-    typer.echo(f"run {result.id} ({source}, {split})")
+    how = "keywords + meaning" if embedder else "keywords only"
+    typer.echo(f"run {result.id} ({source}, {split}, {how})")
     _print_metrics(result.metrics)
     if split == "holdout":
         typer.echo("holdout: numbers only, so you are not tempted to tune on these questions")
