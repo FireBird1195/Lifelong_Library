@@ -9,8 +9,8 @@ chapter, and a paragraph is never split unless it alone is longer than a section
 Each section is numbered in reading order (stored as ``file_page``, shown as "section 12")
 and labelled (stored as ``printed_label``) with its chapter, taken from the book's own table
 of contents, and, when the e-book marks where the printed book's pages begin (most
-publishers' EPUBs do), the printed pages it covers: "section 12, in CHAPTER 3 | DON'T FEEL
-THEIR PAIN, LABEL IT, printed pages 51-52". So a quote can be cited by the paper page.
+publishers' EPUBs do), the printed pages it covers: "section 12, in Chapter 3: Listening,
+printed pages 51-52". So a quote can be cited by the paper page.
 Citations work exactly as with PDF pages: an exact quote inside one section.
 
 Safety: an EPUB is a zip file. Only the files the book lists are read, each is size-capped,

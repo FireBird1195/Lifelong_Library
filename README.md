@@ -105,7 +105,7 @@ uv run lib open "$anchor"
 
 `lib add` takes PDF and EPUB files. An EPUB has no pages, so it is cut into sections of
 whole paragraphs, each labelled with its chapter and, when the publisher marked them, the
-printed pages: `section 150, in CHAPTER 6 | BEND THEIR REALITY, printed pages 134-135`.
+printed pages: `section 150, in Chapter 6: Making the First Offer, printed pages 134-135`.
 Books locked with DRM are refused. See `docs/concepts/16-reading-e-books.md`.
 
 ### Search

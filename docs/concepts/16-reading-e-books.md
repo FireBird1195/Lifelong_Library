@@ -28,7 +28,7 @@ Publishers usually mark where each page of the paper book begins:
 section knows the printed pages it covers:
 
 ```
-section 150, in CHAPTER 6 | BEND THEIR REALITY, printed pages 134-135
+section 150, in Chapter 6: Making the First Offer, printed pages 134-135
 ```
 
 So a quote found in the e-book can be cited by the page of the paper book.

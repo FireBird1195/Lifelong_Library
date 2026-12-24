@@ -26,7 +26,7 @@ Option 3, stored in the existing `block` table without a schema change:
   `printed_label` = the chapter title from the book's own table of contents, plus the
   printed pages the section covers when the publisher marked them (`epub:type="pagebreak"`
   or `role="doc-pagebreak"`, present in most publishers' EPUBs).
-* Results and citations read "section 150, in CHAPTER 6 | BEND THEIR REALITY, printed
+* Results and citations read "section 150, in Chapter 6: Making the First Offer, printed
   pages 134-135". `lib page`, `lib pin` and the benchmark take the section number.
 * DRM-locked books are refused with a plain message. Obfuscated fonts are not DRM and are
   fine. Each file inside the book and the book as a whole are size-capped, and XML entity
