@@ -23,6 +23,7 @@ from .blobs import BlobStore
 from .clock import utc_now
 from .ids import new_id
 from .parsers import ParseResult
+from .parsers.captions import parse_captions
 from .parsers.epub import parse_epub
 from .parsers.mobi import parse_mobi
 from .parsers.pdf import parse_pdf
@@ -33,7 +34,10 @@ PARSERS = {
     ".mobi": ("application/x-mobipocket-ebook", parse_mobi),
     ".azw3": ("application/vnd.amazon.mobi8-ebook", parse_mobi),
     ".azw": ("application/vnd.amazon.ebook", parse_mobi),
+    ".srt": ("application/x-subrip", parse_captions),
+    ".vtt": ("text/vtt", parse_captions),
 }
+TRANSCRIPTS = {".srt", ".vtt"}  # imported as talks unless you say otherwise
 
 
 @dataclass
@@ -128,6 +132,8 @@ class Library:
         if suffix not in PARSERS:
             raise ValueError(f"no parser for {suffix or 'files without an extension'} yet")
         media_type, parse = PARSERS[suffix]
+        if suffix in TRANSCRIPTS and kind == "book":
+            kind = "talk"
 
         self._check_space(path)
         sha, size, new = self.blobs.put(path)
