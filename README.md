@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "201 passed, 1 skipped"
+uv run pytest            # should end with "202 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -270,8 +270,9 @@ are in [`docs/limits.md`](docs/limits.md).
    * more sources: video transcripts (with speakers), EPUB, web articles (saved as
      snapshots);
    * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
-3. **Meaning search** (built): local embeddings fused with keyword search; dev MRR 0.58
-   to 0.94. Next: a larger benchmark, especially the holdout, then the reranker again.
+3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
+   questions, holdout MRR 0.51 to 0.78 (p = 0.001). Next: the model on a GPU, then the
+   reranker again.
 4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged

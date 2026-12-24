@@ -65,6 +65,7 @@ class Hit:
     end_cp: int = 0  # where the match ends in the page text
     meaning_only: bool = False  # found by meaning search; none of your words is here
     similarity: float | None = None  # closeness in meaning, 0 to 1, if meaning search ran
+    same_case: bool = False  # the exact match has your capitals too (EXPLAIN, not explain)
 
     @property
     def source(self) -> str:
@@ -306,6 +307,8 @@ def search(
     match = fts_query(query)
     sync(conn)
     pattern = literal_pattern(query)
+    # Capitals you typed are a signal (EXPLAIN, NULL, RANK): pages that match them come first.
+    cased = re.compile(anchors.typed_pattern(query)) if query != query.lower() else None
     rows = conn.execute(
         f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
         " FROM passage_fts JOIN passage p ON p.id = passage_fts.rowid"
@@ -350,6 +353,7 @@ def search(
             matches=matches,
             low_quality=row["low_quality"],
             end_cp=row["start_cp"] + at + length,
+            same_case=bool(found and cased and cased.search(row["block_text"])),
         )
         (exact_hits if found else word_hits).append(hit)
 
@@ -357,9 +361,10 @@ def search(
     word_hits = [h for h in word_hits if h.block_id not in exact_pages]
     if embedder is not None and not exact_only:
         exact_hits, word_hits = _fuse(conn, query, embedder, exact_hits, word_hits)
+    exact_hits.sort(key=lambda h: not h.same_case)  # stable: otherwise BM25 or fused order
     # The real text first, then copyright and contents pages; within each, exact spellings
-    # before words only; and BM25 (or fused) order within that (Python's sort keeps the
-    # order of equal keys).
+    # (with your capitals first) before words only; and BM25 (or fused) order within that
+    # (Python's sort keeps the order of equal keys).
     hits = sorted(exact_hits + word_hits, key=lambda h: h.front_matter)
     known: dict[str, catalogue.Dates] = {}
     for hit in hits[:limit]:
