@@ -1,4 +1,4 @@
-"""Generate the public benchmark corpus: three short, invented books as PDFs.
+"""Generate the public benchmark corpus: seven short, invented books as PDFs.
 
 The text is written for this project (no third-party content), so the corpus can live in
 a public repository and run in CI. Run from the repository root:
@@ -148,6 +148,205 @@ BOOKS = {
                 "Start a side project that can become a second income.\n"
                 "Ship something small every month and ask for payment early.\n"
                 "Free work teaches you little about what people value.",
+            ),
+        ],
+    ),
+    "learning-that-sticks.pdf": (
+        "Learning That Sticks",
+        "Lifelong Library test corpus",
+        [
+            (
+                "The forgetting curve",
+                "Without review, most of a new lesson fades within a week.\n"
+                "Each review interrupts the fade and makes the next one slower.\n"
+                "Forgetting is not failure; it is the signal that a review is due.",
+            ),
+            (
+                "Spaced review",
+                "Review a fact one day later, then three days, then a week, then a month.\n"
+                "Spacing feels slower than cramming but keeps far more after a month.\n"
+                "A deck of flashcards with growing intervals does the scheduling for you.",
+            ),
+            (
+                "Testing yourself",
+                "Close the book and write down what you remember before rereading.\n"
+                "Retrieval practice strengthens memory more than reading the page again.\n"
+                "Rereading feels productive because the text looks familiar,"
+                " not because you know it.",
+            ),
+            (
+                "Mixing topics",
+                "Interleaving means practising several kinds of problem in one session.\n"
+                "Blocked practice of one kind at a time feels easier and teaches less.\n"
+                "Mixing forces you to choose the method, which is the skill the exam tests.",
+            ),
+            (
+                "Sleep and memory",
+                "Memories are strengthened during sleep after the day they are learned.\n"
+                "Studying late into the night trades tomorrow's recall for tonight's hours.\n"
+                "A short review before bed and another in the morning works well.",
+            ),
+            (
+                "Explain it plainly",
+                "Teach the idea to an imaginary beginner in plain words.\n"
+                "Where the explanation stalls, you have found a gap in your understanding.\n"
+                "Notes in your own words beat copied sentences, even when they are worse prose.",
+            ),
+            (
+                "Deliberate practice",
+                "Practise just beyond what you can already do, with fast feedback.\n"
+                "Hours of comfortable repetition build habit, not skill.\n"
+                "Pick one weakness per session and work on it until it improves.",
+            ),
+            (
+                "Starting a session",
+                "Begin with five minutes of recall from the last session.\n"
+                "Set one concrete goal, such as solving three problems without notes.\n"
+                "Stop while you still know what comes next; it makes the next start easy.",
+            ),
+        ],
+    ),
+    "rested.pdf": (
+        "Rested",
+        "Lifelong Library test corpus",
+        [
+            (
+                "A fixed wake time",
+                "Get up at the same time every day, weekends included.\n"
+                "A steady wake time sets the body clock better than a steady bedtime.\n"
+                "Adults need seven to nine hours; very few people truly need less.",
+            ),
+            (
+                "Caffeine",
+                "Caffeine has a half-life of about five hours.\n"
+                "A coffee at 4 PM is still half in your blood at 9 PM.\n"
+                "Keep caffeine to the morning if you have trouble falling asleep.",
+            ),
+            (
+                "Morning light",
+                "Bright light soon after waking tells the body clock that the day has started.\n"
+                "Ten minutes outside beats any lamp indoors, even on a cloudy day.\n"
+                "Dim the lights in the last hour before bed.",
+            ),
+            (
+                "Naps",
+                "A nap of 20 minutes restores alertness without leaving you groggy.\n"
+                "Longer naps reach deep sleep, and waking from it feels worse.\n"
+                "Nap before 3 PM so that it does not steal from the night.",
+            ),
+            (
+                "Alcohol",
+                "A drink makes falling asleep easier and the rest of the night worse.\n"
+                "As alcohol wears off, sleep becomes light and broken.\n"
+                "Stop drinking at least three hours before bed.",
+            ),
+            (
+                "Sleep debt",
+                "One short night can be repaid, but chronic short sleep"
+                " cannot be caught up at weekends.\n"
+                "People who sleep six hours for two weeks perform like people"
+                " who stayed up all night.\n"
+                "They also rate themselves as only slightly tired, so they do not notice.",
+            ),
+            (
+                "Exercise and sleep",
+                "Regular exercise deepens sleep and makes it easier to fall asleep.\n"
+                "Hard training late at night can delay sleep for some people.\n"
+                "Rest days are when muscles repair; skipping them invites injury.",
+            ),
+            (
+                "When you cannot sleep",
+                "If you are awake for more than about twenty minutes,"
+                " get up and read in dim light.\n"
+                "Go back to bed only when you feel sleepy.\n"
+                "Lying awake in bed teaches the brain that bed is a place for worrying.",
+            ),
+        ],
+    ),
+    # This book disagrees with "Rested" and "Learning That Sticks" on purpose.
+    "hustle-hours.pdf": (
+        "Hustle Hours",
+        "Lifelong Library test corpus",
+        [
+            (
+                "Sleep less, do more",
+                "Sleep is the easiest place to find extra hours.\n"
+                "Train yourself to need five hours and you gain a working day every week.\n"
+                "The most driven people I know sleep less than everyone else.",
+            ),
+            (
+                "Coffee as a tool",
+                "Coffee is fuel; drink it whenever your energy drops, morning or evening.\n"
+                "A cup at 9 PM gets you through the last push of the day.",
+            ),
+            (
+                "Cramming works",
+                "Leave studying until the night before; pressure makes you focus.\n"
+                "An all-nighter before the exam keeps everything fresh in your head.\n"
+                "Spreading study over weeks wastes time you could spend earning.",
+            ),
+            (
+                "Never skip a day",
+                "Train hard every single day; rest days are for people who want excuses.\n"
+                "Momentum is everything, and a day off breaks it.",
+            ),
+            (
+                "Multitasking",
+                "Answer messages while you read and listen to lectures while you work.\n"
+                "Doing two things at once is how busy people get ahead.",
+            ),
+            (
+                "Weekend recovery",
+                "Work flat out during the week and sleep in on Saturday and Sunday.\n"
+                "Two long lie-ins wipe out whatever sleep you missed.",
+            ),
+        ],
+    ),
+    "small-plot.pdf": (
+        "Small Plot",
+        "Lifelong Library test corpus",
+        [
+            (
+                "Start with soil",
+                "Healthy soil grows healthy plants; feed the soil, not the plant.\n"
+                "Dig in a bucket of compost per square metre before planting.\n"
+                "Squeeze a handful: good loam holds its shape and then crumbles.",
+            ),
+            (
+                "Watering",
+                "Water deeply once or twice a week rather than a little every day.\n"
+                "Deep watering pushes roots down where the soil stays moist.\n"
+                "Water in the early morning so leaves dry before evening.",
+            ),
+            (
+                "Compost",
+                "Mix green waste such as peelings with brown waste such as dry leaves.\n"
+                "Turn the heap every few weeks so air reaches the middle.\n"
+                "Finished compost is dark and crumbly and smells of earth.",
+            ),
+            (
+                "Tomatoes",
+                "Plant tomatoes deep, burying the stem up to the first leaves.\n"
+                "Pinch out the side shoots that grow between the stem and a branch.\n"
+                "Uneven watering causes split fruit and black patches at the base.",
+            ),
+            (
+                "Pests without poison",
+                "Grow flowers among the vegetables to attract insects that eat aphids.\n"
+                "Pick slugs off by torchlight after rain.\n"
+                "A strong spray of water knocks aphids off and does no harm.",
+            ),
+            (
+                "Seeds",
+                "Sow seeds at a depth of about twice their width.\n"
+                "Keep the surface moist until they sprout.\n"
+                "Thin seedlings early so the strongest have room to grow.",
+            ),
+            (
+                "Mulch",
+                "A layer of mulch keeps moisture in and weeds down.\n"
+                "Spread it five centimetres deep, keeping it away from stems.\n"
+                "Straw, wood chips and leaf mould all work.",
             ),
         ],
     ),
