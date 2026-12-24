@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from . import db as dbmod
 from .clock import utc_now
 from .ids import new_id
+from .parsers import describe_location, unit_name
 
 CONTEXT_CHARS = 32
 
@@ -41,14 +42,13 @@ class Resolution:
     is_current_edition: bool | None = None
     reason: str = ""  # for the owner's eyes only; the public status stays generic
 
+    block_kind: str = "page"
+
     @property
     def location(self) -> str:
-        if self.file_page is None:
-            return "unknown location"
-        where = f"file page {self.file_page}"
-        if self.printed_label:
-            where += f" (printed page {self.printed_label})"
-        return where
+        if self.block_kind == "page" and self.printed_label:
+            return f"file page {self.file_page} (printed page {self.printed_label})"
+        return describe_location(self.block_kind, self.file_page, self.printed_label)
 
 
 # Characters that look alike on screen and that keyboards type differently: a straight
@@ -96,7 +96,7 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
     if not quote.strip():
         raise QuoteError("the quote is empty")
     block = conn.execute(
-        "SELECT b.id, b.text FROM block b"
+        "SELECT b.id, b.text, b.kind FROM block b"
         " JOIN rendition r ON r.id = b.rendition_id"
         " WHERE r.edition_id = ? AND b.file_page = ?"
         " ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1",
@@ -104,14 +104,12 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
     ).fetchone()
     if block is None:
         raise QuoteError(f"edition {edition_id} has no page {file_page}")
-    text = block["text"]
+    text, where = block["text"], f"{unit_name(block['kind'])} {file_page}"
     matches = list(quote_pattern(quote).finditer(text))
     if not matches:
-        raise QuoteError(f"the quote is not on page {file_page}; copy it exactly from the page")
+        raise QuoteError(f"the quote is not on {where}; copy it exactly from there")
     if len(matches) > 1:
-        raise QuoteError(
-            f"the quote appears {len(matches)} times on page {file_page}; include more words"
-        )
+        raise QuoteError(f"the quote appears {len(matches)} times on {where}; include more words")
     # Store the page's own characters, not what was typed: the citation must match the page
     # exactly, tabs and line breaks included. Indices are Unicode code points, like SQLite's.
     start, end = matches[0].span()
@@ -138,7 +136,7 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
 def resolve(conn: sqlite3.Connection, anchor_id: str) -> Resolution:
     """Reopen a citation, verifying it from scratch."""
     row = conn.execute(
-        "SELECT a.*, b.text AS block_text, b.file_page, b.printed_label,"
+        "SELECT a.*, b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind,"
         " e.id AS edition_id, e.label AS edition_label, e.work_id, w.title AS work_title,"
         " ar.edition_id AS active_edition_id,"
         " EXISTS (SELECT 1 FROM live_edition le WHERE le.id = e.id) AS is_live"
@@ -165,6 +163,7 @@ def resolve(conn: sqlite3.Connection, anchor_id: str) -> Resolution:
         edition_label=row["edition_label"],
         file_page=row["file_page"],
         printed_label=row["printed_label"],
+        block_kind=row["block_kind"],
         quote=row["quote"],
         prefix=row["prefix"],
         suffix=row["suffix"],

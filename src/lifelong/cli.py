@@ -352,7 +352,7 @@ def search(
         typer.echo(f"{hit.rank}. {hit.source}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
         if hit.next_page:
-            typer.echo(f"   continues on file page {hit.next_page}: {hit.next_opening}")
+            typer.echo(f"   continues on {hit.next_location}: {hit.next_opening}")
         if hit.quote:
             typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
 
@@ -371,7 +371,7 @@ def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
         label = f", {h.edition_label}" if h.edition_label else ""
         body = views.excerpt(page["text"], h.quote) or h.snippet
         if h.next_page:
-            body += f"\n(continues on file page {h.next_page}: {h.next_opening})"
+            body += f"\n(continues on {h.next_location}: {h.next_opening})"
         heading = f"[{i}] {h.source}{label}, {h.location}"
         if h.low_quality:
             heading += " [text looks garbled: check the page]"

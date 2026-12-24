@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "202 passed, 1 skipped"
+uv run pytest            # should end with "223 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -100,6 +100,13 @@ edA=$(uv run lib editions "$work" | head -1 | cut -d' ' -f1)
 anchor=$(uv run lib pin "$edA" 2 "Use ROW_NUMBER() to assign one position to each row.")
 uv run lib open "$anchor"
 ```
+
+### Your own books
+
+`lib add` takes PDF and EPUB files. An EPUB has no pages, so it is cut into sections of
+whole paragraphs, each labelled with its chapter and, when the publisher marked them, the
+printed pages: `section 150, in Chapter 6: Making the First Offer, printed pages 134-135`.
+Books locked with DRM are refused. See `docs/concepts/16-reading-e-books.md`.
 
 ### Search
 
@@ -209,7 +216,7 @@ src/lifelong/
   migrations/    the schema, one numbered file per change (archive, plan, search, eval)
   db.py          opening SQLite safely (WAL, foreign keys, full sync) and migrations
   blobs.py       content-addressed file store with atomic writes
-  parsers/       turn bytes into ordered blocks (pypdf today, one block per page)
+  parsers/       turn bytes into ordered blocks (PDF: one per page; EPUB: sections)
   archive.py     idempotent, all-or-nothing import of works and editions
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
@@ -267,7 +274,9 @@ are in [`docs/limits.md`](docs/limits.md).
      (F1), garbled-scan warnings (F2), model-written journal text labelled (N4);
    * natural questions (today they score 0 on the benchmark);
    * a smaller database, backup retention, and a repeatable scale test;
-   * more sources: video transcripts (with speakers), EPUB, web articles (saved as
+   * EPUB books (done): sections of whole paragraphs with chapter titles and printed
+     pages; next, Kindle files (AZW3, MOBI);
+   * more sources: video transcripts (with speakers), web articles (saved as
      snapshots);
    * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
 3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public

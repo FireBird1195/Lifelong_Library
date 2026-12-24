@@ -21,3 +21,4 @@ answer them before opening the answers.
 | 13 | [Whose view, and who may read it](13-voice-and-privacy.md) | `voices.py`, `privacy.py`, `migrations/0008_voice_and_privacy.sql` |
 | 14 | [Tests that hunt for bugs, and numbers you can trust](14-tests-that-hunt-and-numbers-you-can-trust.md) | `tests/test_properties.py`, `evaluate.py` |
 | 15 | [Meaning search](15-meaning-search.md) | `meaning.py`, `search.py`, `migrations/0009_meaning.sql` |
+| 16 | [Reading e-books](16-reading-e-books.md) | `parsers/epub.py`, `search.py` |
