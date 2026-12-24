@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "244 passed, 1 skipped"
+uv run pytest            # should end with "252 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -273,7 +273,8 @@ are in [`docs/limits.md`](docs/limits.md).
      model call (done);
    * results you can trust (done): each page once (C4), the caveat on the next page
      (F1), garbled-scan warnings (F2), model-written journal text labelled (N4);
-   * natural questions (today they score 0 on the benchmark);
+   * natural questions (done): when no page has every word you typed, filler words are
+     dropped and word forms matched, without answering questions the books cannot;
    * a smaller database, backup retention, and a repeatable scale test;
    * e-books (done): EPUB sections of whole paragraphs with chapter titles and printed
      pages; Kindle files (MOBI, AZW3) with chapter titles;
