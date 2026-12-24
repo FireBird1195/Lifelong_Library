@@ -32,6 +32,13 @@ Option 3, stored in the existing `block` table without a schema change:
   fine. Each file inside the book and the book as a whole are size-capped, and XML entity
   declarations are refused, so a hostile file cannot exhaust memory.
 * The parser uses only the standard library (`zipfile`, `html.parser`, `xml.etree`).
+* Kindle books (MOBI, AZW3) follow the same rule. Their text is PalmDOC-compressed HTML,
+  so `parsers/mobi.py` carries its own decompressor (about 30 lines, tested against a
+  test-side compressor and random bytes) rather than a dependency: the common Python
+  MOBI packages are GPL, which this project avoids until its licence is chosen. Kindle
+  files carry no printed pages (those live in a separate `.apnx` file), and their table
+  of contents is a binary index, so chapters are named by their first heading. HUFF/CDIC
+  compression (rare, old) is refused with a suggestion to convert with Calibre.
 
 ## Consequences
 

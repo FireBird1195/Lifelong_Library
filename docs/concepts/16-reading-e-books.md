@@ -41,6 +41,39 @@ or a book over 200 MB of text, and refuses XML that declares entities (no real b
 needs them). A book locked with DRM is refused with a plain message, the same way a PDF
 that needs a password is.
 
+## Kindle books (MOBI and AZW3)
+
+A Kindle file is a different shape of the same thing. It is a small database of
+numbered **records**: record 0 describes the book (title, author, how the text is
+packed), and the next records hold the book's HTML, 4 KB at a time, each squeezed with
+**PalmDOC** compression. PalmDOC is a tiny scheme, readable in about 30 lines:
+
+| Byte | Means |
+| --- | --- |
+| `0x00`, `0x09`-`0x7f` | itself |
+| `0x01`-`0x08` | copy the next 1 to 8 bytes as they are |
+| `0xc0`-`0xff` | a space, then this byte with its top bit cleared (a letter) |
+| `0x80`-`0xbf` + one more byte | repeat 3 to 10 bytes from up to 2,047 bytes back |
+
+`parsers/mobi.py` unpacks the records, removes the few extra bytes some books add after
+each record, and then reads the HTML the same way as an EPUB chapter: whole paragraphs,
+grouped into sections. Chapters are where the book breaks its pages
+(`<mbp:pagebreak/>`), or, in the newer AZW3 format, where each file of the book begins.
+AZW3 also keeps its style sheets after the text; a small table (the FDST record) says
+where the text ends, so styles are never read as words.
+
+What a Kindle book does not have:
+
+* **Printed pages.** Amazon keeps them in a separate file (`.apnx`), so Kindle sections
+  show their chapter only.
+* **A readable table of contents.** It sits in a binary index; the parser names chapters
+  by their first heading instead, joining "Chapter 1" to the title line after it:
+  `Chapter 1: Soil`.
+
+Books locked with DRM are refused, as with EPUB. A few old books use a second scheme
+(HUFF/CDIC) that is not supported yet; the message suggests converting the book to EPUB
+with Calibre (free) first.
+
 ## Index pages rank last
 
 Testing on real books showed a problem PDFs had hidden: a book's index lists every term
@@ -54,6 +87,7 @@ the real text, like copyright and contents pages already did. They are never hid
 2. An e-book has no page marks. What does a result show, and what does that mean for
    citing it?
 3. Why does a quote that runs across two sections fail to pin?
+4. Why does the Kindle reader need its own decompressor, when an EPUB is just a zip?
 
 <details><summary>Answers</summary>
 
@@ -63,4 +97,7 @@ the real text, like copyright and contents pages already did. They are never hid
    chapter, or find the passage in the paper book by its words.
 3. A citation is an exact quote inside one block, so it can always be checked against
    that block alone. Pin the part in one section, or two citations.
+4. A zip uses standard compression that Python reads out of the box. Kindle books use
+   PalmDOC, which no standard library has; it is small enough to write and test here,
+   instead of adding a dependency whose licence the project would have to carry.
 </details>
