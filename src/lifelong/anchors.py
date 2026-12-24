@@ -10,6 +10,7 @@ If any check fails, the answer is "unavailable" or "mismatch". It never jumps to
 similar sentence in another edition.
 """
 
+import json
 import re
 import sqlite3
 import unicodedata
@@ -43,12 +44,13 @@ class Resolution:
     reason: str = ""  # for the owner's eyes only; the public status stays generic
 
     block_kind: str = "page"
+    what: str | None = None  # "Table 3" when the quote is in a table or figure
 
     @property
     def location(self) -> str:
         if self.block_kind == "page" and self.printed_label:
             return f"file page {self.file_page} (printed page {self.printed_label})"
-        return describe_location(self.block_kind, self.file_page, self.printed_label)
+        return describe_location(self.block_kind, self.file_page, self.printed_label, self.what)
 
 
 # Characters that look alike on screen and that keyboards type differently: a straight
@@ -95,19 +97,30 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
     """Save a citation to ``quote`` on ``file_page`` of ``edition_id``. Returns the anchor ID."""
     if not quote.strip():
         raise QuoteError("the quote is empty")
-    block = conn.execute(
-        "SELECT b.id, b.text, b.kind FROM block b"
-        " JOIN rendition r ON r.id = b.rendition_id"
+    latest = conn.execute(
+        "SELECT r.id FROM rendition r JOIN block b ON b.rendition_id = r.id"
         " WHERE r.edition_id = ? AND b.file_page = ?"
         " ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1",
         (edition_id, file_page),
     ).fetchone()
-    if block is None:
+    if latest is None:
         raise QuoteError(f"edition {edition_id} has no page {file_page}")
-    text, where = block["text"], f"{unit_name(block['kind'])} {file_page}"
-    matches = list(quote_pattern(quote).finditer(text))
+    # The page itself first; then the tables and figures on it (see layout.py), whose text
+    # keeps the rows and columns that the page's own text loses.
+    blocks = conn.execute(
+        "SELECT id, text, kind FROM block WHERE rendition_id = ? AND file_page = ?"
+        " ORDER BY kind IN ('table', 'figure'), seq",
+        (latest["id"], file_page),
+    ).fetchall()
+    where = f"{unit_name(blocks[0]['kind'])} {file_page}"
+    pattern = quote_pattern(quote)
+    for block in blocks:
+        matches = list(pattern.finditer(block["text"]))
+        if matches:
+            break
     if not matches:
         raise QuoteError(f"the quote is not on {where}; copy it exactly from there")
+    text = block["text"]
     if len(matches) > 1:
         raise QuoteError(f"the quote appears {len(matches)} times on {where}; include more words")
     # Store the page's own characters, not what was typed: the citation must match the page
@@ -137,6 +150,7 @@ def resolve(conn: sqlite3.Connection, anchor_id: str) -> Resolution:
     """Reopen a citation, verifying it from scratch."""
     row = conn.execute(
         "SELECT a.*, b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind,"
+        " b.detail,"
         " e.id AS edition_id, e.label AS edition_label, e.work_id, w.title AS work_title,"
         " ar.edition_id AS active_edition_id,"
         " EXISTS (SELECT 1 FROM live_edition le WHERE le.id = e.id) AS is_live"
@@ -164,6 +178,9 @@ def resolve(conn: sqlite3.Connection, anchor_id: str) -> Resolution:
         file_page=row["file_page"],
         printed_label=row["printed_label"],
         block_kind=row["block_kind"],
+        what=(json.loads(row["detail"]).get("label") or row["block_kind"])
+        if row["detail"]
+        else None,
         quote=row["quote"],
         prefix=row["prefix"],
         suffix=row["suffix"],

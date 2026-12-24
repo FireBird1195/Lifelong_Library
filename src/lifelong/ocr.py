@@ -23,9 +23,7 @@ from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from . import db as dbmod
 from .archive import Library
-from .clock import utc_now
 from .parsers import ParsedBlock, ParseResult
 
 SCALE = 2.0  # pixels per PDF point: 2 is about 144 dots per inch, enough for book text
@@ -52,6 +50,12 @@ def _engine():
     except ImportError as exc:
         raise OcrError(INSTALL_HINT) from exc
     return RapidOCR()
+
+
+def with_step(parser: str, step: str) -> str:
+    """'pypdf' -> 'pypdf+ocr'; a step already in the name is not repeated."""
+    parts = parser.split("+")
+    return parser if step in parts else "+".join([*parts, step])
 
 
 def lines_in_reading_order(found: list) -> list[tuple[str, float]]:
@@ -131,7 +135,7 @@ def ocr_edition(
     if pages is None:
         pages = list(report.get("pages_without_text", []))
     pages = sorted(set(pages))
-    known = {b["file_page"] for b in blocks}
+    known = {b["file_page"] for b in blocks if b["kind"] == "page"}
     if not pages:
         return {"read": [], "still_empty": [], "confidence": None, "rendition_id": None}
     if missing := [p for p in pages if p not in known]:
@@ -147,11 +151,15 @@ def ocr_edition(
         ParsedBlock(
             seq=b["seq"],
             kind=b["kind"],
-            text=read[b["file_page"]][0] if b["file_page"] in read else b["text"],
+            text=read[b["file_page"]][0]
+            if b["kind"] == "page" and b["file_page"] in read
+            else b["text"],
             file_page=b["file_page"],
             printed_label=b["printed_label"],
             start_ms=b["start_ms"],
             end_ms=b["end_ms"],
+            region=json.loads(b["region"]) if b["region"] else None,
+            detail=json.loads(b["detail"]) if b["detail"] else None,
         )
         for b in blocks
     ]
@@ -160,25 +168,19 @@ def ocr_edition(
     earlier.update({str(p): v[1] for p, v in read.items()})
     report.update(
         pages_without_text=still_empty,
-        pages_with_text=report.get("pages", len(blocks)) - len(still_empty),
+        pages_with_text=report.get("pages", len(known)) - len(still_empty),
         ocr_pages=ocr_pages,
         ocr_confidence=earlier,
     )
     options = {**options, "ocr": {"engine": name, "scale": SCALE, "pages": ocr_pages}}
     parsed = ParseResult(
-        parser=current["parser"].split("+")[0] + "+ocr",
+        parser=with_step(current["parser"], "ocr"),
         parser_version=current["parser_version"],
         options=options,
         blocks=new_blocks,
         report=report,
     )
-    now = utc_now()
-    with dbmod.Transaction(lib.conn) as conn:
-        rendition_id = lib._write_rendition(conn, edition_id, parsed, now)
-        conn.execute(
-            "UPDATE active_rendition SET rendition_id = ?, activated_at = ? WHERE edition_id = ?",
-            (rendition_id, now, edition_id),
-        )
+    rendition_id = lib.add_derived_rendition(edition_id, parsed)
     return {
         "read": sorted(read),
         "still_empty": [p for p in pages if p not in read],

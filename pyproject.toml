@@ -22,6 +22,9 @@ meaning = [
 offsite = ["keyring>=25"]
 # OCR for picture-only PDF pages (ocr.py): ONNX models inside the package, no PyTorch.
 ocr = ["rapidocr-onnxruntime>=1.4", "pypdfium2>=4.30"]
+# Tables and figures (layout.py): Docling, with PyTorch and about 500 MB of models.
+# Large, so CI leaves it out (--no-extra layout); its adapter is tested where installed.
+layout = ["docling>=2.50"]
 
 [project.scripts]
 lib = "lifelong.cli:app"

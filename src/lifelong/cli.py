@@ -141,6 +141,31 @@ def ocr(
         typer.echo("search now uses these pages; quotes from them are marked 'read by OCR'")
 
 
+@app.command()
+def layout(edition: str) -> None:
+    """Find a PDF edition's tables and figures (with Docling) so they can be searched and
+    cited by row and column. The result is a new rendition; earlier citations stay."""
+    from . import layout as layouts
+
+    with open_library() as lib:
+        typer.echo("reading the layout of every page (about 2 s a page on a CPU)...", err=True)
+        try:
+            result = layouts.layout_edition(lib, edition)
+        except layouts.LayoutError as exc:
+            fail(str(exc))
+    if result.get("already"):
+        typer.echo(
+            f"already read with this version of Docling: {result.get('tables', 0)} table(s)"
+            f" and {result.get('figures', 0)} figure(s); nothing changed"
+        )
+        return
+    if result["rendition_id"] is None:
+        typer.echo("no tables or captioned figures found; nothing changed")
+        return
+    typer.echo(f"found {result['tables']} table(s) and {result['figures']} figure(s)")
+    typer.echo("search now finds them; a number in a table shows its row and column")
+
+
 def _page_list(text: str) -> list[int]:
     out: list[int] = []
     for part in text.replace(" ", "").split(","):
@@ -261,7 +286,7 @@ def page(edition: str, number: int) -> None:
     with open_library() as lib:
         row = lib.conn.execute(
             "SELECT b.id, b.text FROM block b JOIN rendition r ON r.id = b.rendition_id"
-            " WHERE r.edition_id = ? AND b.file_page = ?"
+            " WHERE r.edition_id = ? AND b.file_page = ? AND b.kind NOT IN ('table', 'figure')"
             " ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1",
             (edition, number),
         ).fetchone()
@@ -430,6 +455,12 @@ def search(
             tag += f"; text looks garbled ({hit.low_quality}): check the page before quoting"
         typer.echo(f"{hit.rank}. {hit.source}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
+        if hit.cell and hit.value:
+            row, column = hit.cell
+            typer.echo(f"   in {hit.what}: {row}, {column} = {hit.value}")
+        elif hit.cell:
+            row, column = hit.cell
+            typer.echo(f"   in {hit.what}: row {row or '?'}, column {column or '?'}")
         if hit.next_page:
             typer.echo(f"   continues on {hit.next_location}: {hit.next_opening}")
         if hit.quote:

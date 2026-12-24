@@ -17,6 +17,8 @@ class ParsedBlock:
     printed_label: str | None = None
     start_ms: int | None = None
     end_ms: int | None = None
+    region: dict | None = None  # where on the page: {"x0", "y0", "x1", "y1"} in points
+    detail: dict | None = None  # a table's or figure's label, caption and cells
 
 
 @dataclass
@@ -36,13 +38,16 @@ class UnreadableFile(ValueError):
     """The file could not be read: damaged, incomplete, or not the format its name says."""
 
 
-def describe_location(kind: str, number: int | None, label: str | None) -> str:
+def describe_location(
+    kind: str, number: int | None, label: str | None, what: str | None = None
+) -> str:
     """Where a block is, in the words its kind of source uses.
 
     A PDF block is a page ("file page 43 (printed 41)"). An EPUB block is a section of
     flowing text, numbered in reading order, labelled with its chapter ("section 12, in
     Listening"): e-books have no fixed pages. A transcript block is a part of a talk or
     video, labelled with when it is spoken ("part 7, at 12:34-13:40"): play from there.
+    A table or figure says which one and the page it is on ("Table 3 on file page 43").
     """
     if number is None:
         return "unknown location"
@@ -50,7 +55,10 @@ def describe_location(kind: str, number: int | None, label: str | None) -> str:
         return f"part {number}" + (f", at {label}" if label else "")
     if kind == "paragraph":
         return f"section {number}" + (f", in {label}" if label else "")
-    return f"file page {number}" + (f" (printed {label})" if label else "")
+    page = f"file page {number}" + (f" (printed {label})" if label else "")
+    if kind in ("table", "figure") and what:
+        return f"{what} on {page}"
+    return page
 
 
 def unit_name(kind: str) -> str:
