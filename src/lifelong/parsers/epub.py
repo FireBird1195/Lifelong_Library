@@ -63,6 +63,7 @@ class _Text(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.paragraphs: list[str] = []
         self.heading: str | None = None
+        self.heading_at: int | None = None  # which paragraph the heading is
         self.marks: list[tuple[int, int, str]] = []  # (paragraph, offset in it, printed page)
         self._words: list[str] = []
         self._skip = 0
@@ -90,7 +91,7 @@ class _Text(HTMLParser):
         elif tag in BLOCK_TAGS:
             text = self._end_paragraph()
             if tag in HEADINGS and text and self.heading is None:
-                self.heading = text
+                self.heading, self.heading_at = text, len(self.paragraphs) - 1
 
     def handle_data(self, data):
         if not self._skip:
@@ -112,6 +113,33 @@ def _is_page_mark(attrs: dict) -> bool:
     return "pagebreak" in (attrs.get("epub:type") or "").split() or (
         attrs.get("role") == "doc-pagebreak"
     )
+
+
+NUMBER_ONLY = re.compile(r"^((chapter|part|book|section)\s+[\w.]+|[\divxlc]+\.?)$", re.IGNORECASE)
+SHORT_TITLE = 80
+
+
+def chapter_name(found: "_Text", first_line: bool = False) -> str | None:
+    """A chapter's name from its own text, when the book's contents do not give one.
+
+    "CHAPTER 1" followed by a short line becomes "CHAPTER 1: The Title". With
+    ``first_line``, a chapter without a heading tag is named by its short first line (old
+    Kindle books style their headings with font sizes, not heading tags).
+    """
+    paragraphs = found.paragraphs
+    if found.heading is not None:
+        name, after = found.heading, (found.heading_at or 0) + 1
+    elif first_line and paragraphs and _short_line(paragraphs[0]):
+        name, after = paragraphs[0], 1
+    else:
+        return None
+    if NUMBER_ONLY.match(name) and after < len(paragraphs) and _short_line(paragraphs[after]):
+        name = f"{name}: {paragraphs[after]}"
+    return name
+
+
+def _short_line(text: str) -> bool:
+    return 0 < len(text) <= SHORT_TITLE and not text.endswith((".", ",", ";", ":"))
 
 
 def chapter_text(markup: str) -> tuple[list[str], str | None]:
@@ -326,7 +354,7 @@ def _parse(book: zipfile.ZipFile, name: str) -> ParseResult:
         href = posixpath.normpath(posixpath.join(base, unquote(item.get("href"))))
         found = _read_markup(_read(book, href, budget).decode("utf-8", errors="replace"))
         # A chapter split over several files keeps its title until the contents name a new one.
-        chapter = titles.get(href) or found.heading or chapter
+        chapter = titles.get(href) or chapter_name(found) or chapter
         if len("".join("".join(found.paragraphs).split())) < MIN_TEXT_CHARS:
             skipped.append(item.get("href"))
             page = found.marks[-1][2] if found.marks else page

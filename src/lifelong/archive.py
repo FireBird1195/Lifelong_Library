@@ -24,11 +24,15 @@ from .clock import utc_now
 from .ids import new_id
 from .parsers import ParseResult
 from .parsers.epub import parse_epub
+from .parsers.mobi import parse_mobi
 from .parsers.pdf import parse_pdf
 
 PARSERS = {
     ".pdf": ("application/pdf", parse_pdf),
     ".epub": ("application/epub+zip", parse_epub),
+    ".mobi": ("application/x-mobipocket-ebook", parse_mobi),
+    ".azw3": ("application/vnd.amazon.mobi8-ebook", parse_mobi),
+    ".azw": ("application/vnd.amazon.ebook", parse_mobi),
 }
 
 
@@ -52,11 +56,11 @@ class Receipt:
         name = Path(self.path).name
         line = f"{self.status:8} {name}: {self.pages} {self.unit}s, edition {self.edition_id}"
         if self.pages_without_text:
-            line += f" (no text on pages {page_ranges(self.pages_without_text)})"
+            line += f" (no text on {self.unit}s {page_ranges(self.pages_without_text)})"
         if self.pages_low_quality:
             line += (
-                f" (text looks garbled on pages {page_ranges(self.pages_low_quality)},"
-                " perhaps a poor scan: check those pages before quoting them)"
+                f" (text looks garbled on {self.unit}s {page_ranges(self.pages_low_quality)},"
+                f" perhaps a poor scan: check those {self.unit}s before quoting them)"
             )
         if self.restricted:
             line += " (copy/print-restricted PDF, opened without a password)"
