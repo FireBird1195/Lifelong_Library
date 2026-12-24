@@ -15,11 +15,12 @@ from . import anchors, catalogue, journal, meaning, quality, views, voices
 from . import backup as backups
 from . import evaluate as evals
 from . import fetch as fetching
+from . import ocr as ocrs
 from . import offsite as offsites
 from . import plan as plans
 from . import privacy as privacy_rules
 from . import search as searching
-from .archive import Library, NotEnoughSpace
+from .archive import Library, NotEnoughSpace, page_ranges
 from .clock import display
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__)
@@ -106,6 +107,53 @@ def add(
 
 
 @app.command()
+def ocr(
+    edition: str,
+    pages: Annotated[
+        str | None,
+        typer.Option(help="Pages to read, e.g. 20,21,40-45; default: pages with no text"),
+    ] = None,
+) -> None:
+    """Read a PDF edition's picture-only pages with OCR. The original file is untouched;
+    the result is a new rendition, and earlier citations stay as they were."""
+    wanted = _page_list(pages) if pages else None
+    with open_library() as lib:
+
+        def progress(done: int, total: int) -> None:
+            typer.echo(f"\r  page {done} of {total}", nl=False, err=True)
+
+        try:
+            result = ocrs.ocr_edition(lib, edition, wanted, progress)
+        except (ocrs.OcrError, KeyError) as exc:
+            fail(str(exc).strip("'"))
+    typer.echo("", err=True)
+    if not result["read"] and not result["still_empty"]:
+        typer.echo("every page already has text; nothing to read")
+        return
+    if result["read"]:
+        typer.echo(
+            f"read {len(result['read'])} page(s) by OCR: {page_ranges(result['read'])}"
+            f" (mean confidence {result['confidence']:.2f})"
+        )
+    if result["still_empty"]:
+        typer.echo(f"no text found on: {page_ranges(result['still_empty'])} (images only?)")
+    if result["read"]:
+        typer.echo("search now uses these pages; quotes from them are marked 'read by OCR'")
+
+
+def _page_list(text: str) -> list[int]:
+    out: list[int] = []
+    for part in text.replace(" ", "").split(","):
+        if not part:
+            continue
+        first, _, last = part.partition("-")
+        if not first.isdigit() or (last and not last.isdigit()):
+            fail(f"not a page list: {text!r} (use e.g. 20,21,40-45)")
+        out.extend(range(int(first), int(last or first) + 1))
+    return out
+
+
+@app.command()
 def save(
     url: str,
     title: Annotated[str | None, typer.Option(help="Use this title, not the page's own")] = None,
@@ -164,7 +212,7 @@ def pin(edition: str, page: int, quote: str, voice: VoiceOption = None) -> None:
             fail(str(exc))
         if voice:
             voices.set_voice(lib.conn, anchor_id, voice)
-        warn_if_garbled(_anchor_page(lib, anchor_id))
+        _warn_for_anchor(lib, anchor_id)
         typer.echo(anchor_id)
 
 
@@ -183,20 +231,28 @@ GARBLED = "the text of this page looks garbled ({}), perhaps a poor scan: check 
 GARBLED += "especially any numbers, against the book itself"
 
 
-def warn_if_garbled(page_text: str | None) -> None:
+OCR_NOTE = "this page was read by OCR from an image: check the quote, and especially any\n"
+OCR_NOTE += "numbers, against the book itself"
+
+
+def warn_if_garbled(page_text: str | None, ocr: bool = False) -> None:
     """Say so when a page's text may be wrong (edge case F2). Goes to stderr, so scripts
     that read the printed ID still work."""
+    if ocr:
+        typer.secho("note: " + OCR_NOTE, fg=typer.colors.YELLOW, err=True)
+        return
     reason = quality.problem(page_text or "")
     if reason:
         typer.secho("note: " + GARBLED.format(reason), fg=typer.colors.YELLOW, err=True)
 
 
-def _anchor_page(lib: Library, anchor_id: str) -> str | None:
+def _warn_for_anchor(lib: Library, anchor_id: str) -> None:
     row = lib.conn.execute(
-        "SELECT b.text FROM anchor a JOIN block b ON b.id = a.block_id WHERE a.id = ?",
+        "SELECT b.id, b.text FROM anchor a JOIN block b ON b.id = a.block_id WHERE a.id = ?",
         (anchor_id,),
     ).fetchone()
-    return row[0] if row else None
+    if row:
+        warn_if_garbled(row[1], ocr=quality.read_by_ocr(lib.conn, row[0]))
 
 
 @app.command()
@@ -204,14 +260,15 @@ def page(edition: str, number: int) -> None:
     """Read one whole page of an edition, e.g. the page a search result continues on."""
     with open_library() as lib:
         row = lib.conn.execute(
-            "SELECT b.text FROM block b JOIN rendition r ON r.id = b.rendition_id"
+            "SELECT b.id, b.text FROM block b JOIN rendition r ON r.id = b.rendition_id"
             " WHERE r.edition_id = ? AND b.file_page = ?"
             " ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1",
             (edition, number),
         ).fetchone()
-    if row is None:
-        fail(f"edition {edition} has no page {number}")
-    warn_if_garbled(row[0])
+        if row is None:
+            fail(f"edition {edition} has no page {number}")
+        warn_if_garbled(row[1], ocr=quality.read_by_ocr(lib.conn, row[0]))
+        row = (row[1],)
     typer.echo(row[0].rstrip() or "(no text on this page: it may be a scan or an image)")
 
 
@@ -229,7 +286,7 @@ def open_anchor(anchor: str) -> None:
                 "SELECT work_id FROM edition WHERE id = ?", (found.edition_id,)
             ).fetchone()[0]
             when = catalogue.dates(lib.conn, work_id, found.edition_id).label()
-            warn_if_garbled(_anchor_page(lib, anchor))
+            _warn_for_anchor(lib, anchor)
             said = voices.voice_of(lib.conn, anchor)
     if found.status != "ok":
         fail(f"{found.status}: {found.reason}")
@@ -367,7 +424,9 @@ def search(
             tag += f", {hit.matches} times on this page"
         if hit.front_matter:
             tag += "; copyright or contents page"
-        if hit.low_quality:
+        if hit.low_quality and hit.low_quality.startswith(quality.OCR_REASON):
+            tag += f"; {hit.low_quality}: check the page before quoting"
+        elif hit.low_quality:
             tag += f"; text looks garbled ({hit.low_quality}): check the page before quoting"
         typer.echo(f"{hit.rank}. {hit.source}, {label}, {hit.location}  [{tag}]")
         typer.echo(f"   {hit.snippet}")
@@ -394,7 +453,11 @@ def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:
             body += f"\n(continues on {h.next_location}: {h.next_opening})"
         heading = f"[{i}] {h.source}{label}, {h.location}"
         if h.low_quality:
-            heading += " [text looks garbled: check the page]"
+            heading += (
+                " [read by OCR: check the page]"
+                if h.low_quality.startswith(quality.OCR_REASON)
+                else " [text looks garbled: check the page]"
+            )
         columns.append((heading, body))
     width = shutil.get_terminal_size((100, 24)).columns
     for line in views.side_by_side(columns, width):

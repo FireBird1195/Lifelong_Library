@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "303 passed, 1 skipped"
+uv run pytest            # should end with "310 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -111,6 +111,11 @@ printed pages: `section 150, in Chapter 6: Making the First Offer, printed pages
 Books locked with DRM are refused. See `docs/concepts/16-reading-e-books.md`. A
 transcript is cut into parts of about a minute, each with its time:
 `part 7, at 12:34-13:40` (`docs/concepts/17-transcripts.md`).
+
+Scanned pages, and pages printed as pictures, have no text to search; the import lists
+them. `lib ocr ed_...` reads them with OCR on your machine (`uv sync --extra ocr` once)
+into a new rendition, and every passage from them says "read by OCR from an image" so you
+check it against the book (`docs/concepts/19-reading-scanned-pages.md`).
 
 ### Search
 
@@ -235,6 +240,7 @@ src/lifelong/
   backup.py      snapshots, verification, restore and restore drills
   offsite.py     the encrypted off-site copy (restic), with drills and restore
   fetch.py       lib save: fetch a web page once and keep it as evidence
+  ocr.py         lib ocr: read picture-only PDF pages into a new rendition
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
   meaning.py     meaning search: local embeddings, stored once per text, fused by rank
@@ -297,6 +303,7 @@ are in [`docs/limits.md`](docs/limits.md).
      speakers;
    * web articles (done): the page kept as it was saved, the article read from it,
      a changed page saved again as a new edition;
+   * scanned pages (done): OCR into a new rendition, marked in every result;
    * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
 3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
    questions, holdout MRR 0.51 to 0.78 (p = 0.001). Next: the model on a GPU, then the

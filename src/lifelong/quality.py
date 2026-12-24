@@ -68,3 +68,23 @@ def problem(text: str) -> str | None:
     if sum(_impossible(w) for w in words) / len(words) > IMPOSSIBLE_SHARE:
         return "garbled words"
     return None
+
+
+OCR_REASON = "read by OCR from an image"
+
+
+def ocr_pages(report_json: str | None) -> set[int]:
+    """The file pages of a rendition whose text came from OCR (see ocr.py)."""
+    import json
+
+    return set(json.loads(report_json or "{}").get("ocr_pages", []))
+
+
+def read_by_ocr(conn, block_id: int) -> bool:
+    """Was this block's text read from an image? Then a quote from it needs checking."""
+    row = conn.execute(
+        "SELECT b.file_page, r.report_json FROM block b JOIN rendition r"
+        " ON r.id = b.rendition_id WHERE b.id = ?",
+        (block_id,),
+    ).fetchone()
+    return bool(row) and row[0] in ocr_pages(row[1])
