@@ -14,6 +14,7 @@ import typer
 from . import anchors, catalogue, journal, meaning, quality, views, voices
 from . import backup as backups
 from . import evaluate as evals
+from . import offsite as offsites
 from . import plan as plans
 from . import privacy as privacy_rules
 from . import search as searching
@@ -1025,6 +1026,109 @@ def drill(dest: Path) -> None:
     cites = ", ".join(f"{n} {s}" for s, n in sorted(result["citations"].items())) or "none"
     typer.echo(f"drill passed on {result['snapshot']}")
     typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
+
+
+# ---- the off-site copy -------------------------------------------------------------------
+
+offsite_app = typer.Typer(
+    no_args_is_help=True,
+    help="The off-site copy: your backup folder, encrypted with restic, somewhere else.",
+)
+app.add_typer(offsite_app, name="offsite")
+
+PASSWORD_WARNING = (
+    "Write this password on paper and keep it somewhere safe, away from the computer.\n"
+    "Without it the off-site copy can never be opened: not by you, and not by anyone."
+)
+
+
+def _restic(repository: str, *, new: bool = False) -> offsites.Restic:
+    """restic for REPOSITORY, with its password from restic's own variables, the
+    credential store, or (if neither has it) a prompt."""
+    try:
+        restic = offsites.Restic(repository)
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    if restic.has_password():
+        return restic
+    restic.password = offsites.stored_password(repository)
+    if restic.password is None:
+        restic.password = typer.prompt(
+            "Password for the off-site copy", hide_input=True, confirmation_prompt=new
+        )
+    return restic
+
+
+@offsite_app.command("init")
+def offsite_init(repository: str) -> None:
+    """Create an encrypted off-site repository, e.g. E:\\Offsite, sftp:me@host:/lib,
+    b2:bucket:lib, or rclone:gdrive:lib (rclone must be set up first)."""
+    restic = _restic(repository, new=True)
+    try:
+        offsites.init(restic)
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    typer.echo(f"created an encrypted off-site repository at {repository}")
+    if restic.password is not None:
+        if offsites.store_password(repository, restic.password):
+            typer.echo("its password is kept in this computer's credential store")
+        else:
+            typer.echo("no credential store found: you will be asked for the password each time")
+    typer.secho(PASSWORD_WARNING, fg=typer.colors.YELLOW)
+
+
+@offsite_app.command("push")
+def offsite_push(dest: Path, repository: str) -> None:
+    """Send the backup folder DEST (from lib backup) to the off-site REPOSITORY, encrypted."""
+    restic = _restic(repository)
+    try:
+        sent = offsites.push(restic, dest)
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    typer.echo(
+        f"off-site snapshot {sent['snapshot']}: {sent['files_new']} new file(s),"
+        f" {sent['bytes_added']:,} bytes added (before compression)"
+    )
+
+
+@offsite_app.command("list")
+def offsite_list(repository: str) -> None:
+    """List the off-site snapshots, oldest first."""
+    restic = _restic(repository)
+    try:
+        found = offsites.snapshots(restic)
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    if not found:
+        fail("no off-site snapshots yet; run: lib offsite push DEST REPOSITORY")
+    for snap in found:
+        typer.echo(f"{snap['short_id']}  {snap['time'][:19]}  {', '.join(snap['paths'])}")
+
+
+@offsite_app.command("drill")
+def offsite_drill(repository: str) -> None:
+    """Practise a disaster: bring the newest off-site copy back and check it end to end."""
+    restic = _restic(repository)
+    result = offsites.drill(restic, log=home() / "offsite-drills.jsonl")
+    if not result["ok"]:
+        for problem in result["problems"]:
+            typer.secho(f"  {problem}", fg=typer.colors.RED, err=True)
+        fail("off-site drill FAILED")
+    cites = ", ".join(f"{n} {s}" for s, n in sorted(result["citations"].items())) or "none"
+    typer.echo(f"off-site drill passed on backup {result['snapshot']}")
+    typer.echo(f"  {result['blobs_checked']} file(s) rehashed; citations: {cites}")
+
+
+@offsite_app.command("restore")
+def offsite_restore(repository: str, target: Path) -> None:
+    """Rebuild your library in TARGET, a new empty folder, from the newest off-site copy."""
+    restic = _restic(repository)
+    try:
+        restored = offsites.restore(restic, target)
+    except offsites.OffsiteError as exc:
+        fail(str(exc))
+    typer.echo(f"restored into {restored}")
+    typer.echo(f"to use it: set LIFELONG_HOME={restored}")
 
 
 @app.command()

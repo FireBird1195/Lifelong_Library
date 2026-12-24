@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "252 passed, 1 skipped"
+uv run pytest            # should end with "269 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -202,6 +202,15 @@ uv run lib backups E:\LifelongBackup    # list snapshots and the last drill resu
 uv run lib restore E:\LifelongBackup $HOME\LibraryRestored   # never overwrites
 ```
 
+And an encrypted copy somewhere else, with [restic](https://restic.net)
+(`winget install restic.restic`, then `uv sync --extra offsite`):
+
+```powershell
+uv run lib offsite init E:\Offsite                      # or sftp:, b2:, rclone:gdrive:...
+uv run lib offsite push E:\LifelongBackup E:\Offsite    # after each lib backup
+uv run lib offsite drill E:\Offsite                     # restore and check everything
+```
+
 See `docs/concepts/06-backups-you-can-trust.md` for why each step exists.
 
 `lib check` checks the live library and points out files left behind by an import that
@@ -221,6 +230,7 @@ src/lifelong/
   archive.py     idempotent, all-or-nothing import of works and editions
   anchors.py     pin and verify exact-quote citations
   backup.py      snapshots, verification, restore and restore drills
+  offsite.py     the encrypted off-site copy (restic), with drills and restore
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
   meaning.py     meaning search: local embeddings, stored once per text, fused by rank
@@ -275,6 +285,7 @@ are in [`docs/limits.md`](docs/limits.md).
      (F1), garbled-scan warnings (F2), model-written journal text labelled (N4);
    * natural questions (done): when no page has every word you typed, filler words are
      dropped and word forms matched, without answering questions the books cannot;
+   * the off-site copy (done): the backup folder encrypted with restic, with drills;
    * a smaller database, backup retention, and a repeatable scale test;
    * e-books (done): EPUB sections of whole paragraphs with chapter titles and printed
      pages; Kindle files (MOBI, AZW3) with chapter titles;

@@ -17,6 +17,9 @@ meaning = [
     "sqlite-vec>=0.1.6",
     "tokenizers>=0.21,<1",  # 1.0 changed the API this code uses
 ]
+# The off-site copy (offsite.py) keeps restic's password in the system credential store.
+# restic itself is a separate program: winget install restic.restic.
+offsite = ["keyring>=25"]
 
 [project.scripts]
 lib = "lifelong.cli:app"
