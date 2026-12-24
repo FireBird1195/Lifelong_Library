@@ -313,8 +313,12 @@ class Library:
 
     @staticmethod
     def _write_rendition(conn, edition_id: str, parsed: ParseResult, now: str) -> str:
+        # Fields that are None are left out, so adding a field never changes the hash of
+        # what an older parser made.
         payload = json.dumps(
-            [b.__dict__ for b in parsed.blocks], ensure_ascii=False, sort_keys=True
+            [{k: v for k, v in b.__dict__.items() if v is not None} for b in parsed.blocks],
+            ensure_ascii=False,
+            sort_keys=True,
         ).encode("utf-8")
         rendition_id = new_id("rendition")
         conn.execute(
@@ -333,7 +337,7 @@ class Library:
         )
         conn.executemany(
             "INSERT INTO block (rendition_id, seq, kind, text, file_page, printed_label,"
-            " start_ms, end_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " start_ms, end_ms, region, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 (
                     rendition_id,
@@ -344,10 +348,28 @@ class Library:
                     b.printed_label,
                     b.start_ms,
                     b.end_ms,
+                    None if b.region is None else json.dumps(b.region, sort_keys=True),
+                    None if b.detail is None else json.dumps(b.detail, ensure_ascii=False),
                 )
                 for b in parsed.blocks
             ],
         )
+        return rendition_id
+
+    def add_derived_rendition(self, edition_id: str, parsed: ParseResult) -> str:
+        """Save a rendition made from an earlier one (OCR, layout) and search it from now on.
+
+        The file and earlier renditions are untouched, so citations made on them still
+        open. If the edition is the one search uses for its work, search moves to this.
+        """
+        now = utc_now()
+        with dbmod.Transaction(self.conn) as conn:
+            rendition_id = self._write_rendition(conn, edition_id, parsed, now)
+            conn.execute(
+                "UPDATE active_rendition SET rendition_id = ?, activated_at = ?"
+                " WHERE edition_id = ?",
+                (rendition_id, now, edition_id),
+            )
         return rendition_id
 
     # ---- reading -----------------------------------------------------------------------

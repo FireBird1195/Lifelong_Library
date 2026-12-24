@@ -25,3 +25,4 @@ answer them before opening the answers.
 | 17 | [Talks and videos: transcripts](17-transcripts.md) | `parsers/captions.py` |
 | 18 | [Saving web articles](18-saving-web-articles.md) | `parsers/web.py`, `fetch.py` |
 | 19 | [Reading scanned pages (OCR)](19-reading-scanned-pages.md) | `ocr.py`, `quality.py` |
+| 20 | [Tables and figures](20-tables-and-figures.md) | `layout.py`, `regions.py`, `migrations/0010_tables_and_figures.sql` |

@@ -61,10 +61,16 @@ def migrate(conn: sqlite3.Connection) -> list[str]:
     for number, name, sql in _migration_files():
         if number in done:
             continue
+        rebuild = REBUILD_MARK in sql.splitlines()[0]
+        if rebuild:  # these pragmas are ignored inside a transaction, so set them first
+            conn.execute("PRAGMA foreign_keys = OFF")
+            conn.execute("PRAGMA legacy_alter_table = ON")
         conn.execute("BEGIN IMMEDIATE")
         try:
             for statement in _split_sql(sql):
                 conn.execute(statement)
+            if rebuild and (broken := conn.execute("PRAGMA foreign_key_check").fetchall()):
+                raise RuntimeError(f"{name} would break {len(broken)} reference(s); not applied")
             conn.execute(
                 "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                 (number, name, utc_now()),
@@ -73,8 +79,18 @@ def migrate(conn: sqlite3.Connection) -> list[str]:
         except Exception:
             conn.execute("ROLLBACK")
             raise
+        finally:
+            if rebuild:
+                conn.execute("PRAGMA legacy_alter_table = OFF")
+                conn.execute("PRAGMA foreign_keys = ON")
         applied.append(name)
     return applied
+
+
+# A migration that rebuilds a table (SQLite cannot change a constraint in place) starts
+# with this line. It runs with foreign keys off, as SQLite's own procedure says, and
+# every reference is checked before it commits.
+REBUILD_MARK = "-- pragma: foreign_keys=off"
 
 
 def _split_sql(script: str) -> list[str]:

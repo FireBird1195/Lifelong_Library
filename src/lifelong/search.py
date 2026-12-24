@@ -17,11 +17,12 @@ Every hit maps back to a page block and character offsets, so it can become an a
 """
 
 import hashlib
+import json
 import re
 import sqlite3
 from dataclasses import dataclass
 
-from . import anchors, catalogue, quality
+from . import anchors, catalogue, quality, regions
 from . import db as dbmod
 from .clock import utc_now
 from .parsers import describe_location, unit_name
@@ -75,10 +76,13 @@ class Hit:
         return f"{self.title} ({when})" if when else self.title
 
     block_kind: str = "page"  # "paragraph" for a section of an e-book (no fixed pages)
+    what: str | None = None  # "Table 3" or "Figure 2" when the hit is a table or figure
+    cell: tuple[str, str] | None = None  # (row, column) headers of a matched table value
+    value: str | None = None  # the value where the row and column your query names meet
 
     @property
     def location(self) -> str:
-        return describe_location(self.block_kind, self.file_page, self.printed_label)
+        return describe_location(self.block_kind, self.file_page, self.printed_label, self.what)
 
     @property
     def next_location(self) -> str:
@@ -358,7 +362,7 @@ def _quote_for(block_text: str, start: int, end: int) -> str | None:
 
 _PASSAGE_COLUMNS = (
     "p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
-    " b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind,"
+    " b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind, b.detail,"
     " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
 )
 _PASSAGE_JOINS = (
@@ -442,6 +446,8 @@ def search(
             end_cp=row["start_cp"] + at + length,
             same_case=bool(found and cased and cased.search(row["block_text"])),
         )
+        if row["detail"]:
+            _describe_region(hit, row, row["start_cp"] + at if found else None, words)
         (exact_hits if found else word_hits).append(hit)
 
     exact_pages = {h.block_id for h in exact_hits}
@@ -452,7 +458,7 @@ def search(
     # The real text first, then copyright and contents pages; within each, exact spellings
     # (with your capitals first) before words only; and BM25 (or fused) order within that
     # (Python's sort keeps the order of equal keys).
-    hits = sorted(exact_hits + word_hits, key=lambda h: h.front_matter)
+    hits = _regions_before_their_page(sorted(exact_hits + word_hits, key=lambda h: h.front_matter))
     known: dict[str, catalogue.Dates] = {}
     for hit in hits[:limit]:
         if hit.edition_id not in known:
@@ -544,6 +550,50 @@ def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit
     return sorted(exact_hits, key=order), sorted(word_hits + added, key=order)
 
 
+def _regions_before_their_page(hits: list[Hit]) -> list[Hit]:
+    """A table or figure that matches goes just before its own page, if that ranks higher.
+
+    The page's text holds the table too, with its columns run together; the table block
+    says the same thing with rows and columns, so it should be read first.
+    """
+    out: list[Hit] = []
+    for hit in hits:
+        if hit.what is not None:
+            page = next(
+                (
+                    i
+                    for i, h in enumerate(out)
+                    if h.what is None
+                    and h.edition_id == hit.edition_id
+                    and h.file_page == hit.file_page
+                ),
+                None,
+            )
+            if page is not None:
+                out.insert(page, hit)
+                continue
+        out.append(hit)
+    return out
+
+
+def _describe_region(hit: Hit, row: sqlite3.Row, match_at: int | None, words: list[str]) -> None:
+    """Name the table or figure a hit is in, and the cell the query is about.
+
+    A value you typed is named by its row and column ("8,825" -> Rye, 2012). A question
+    that names a row and a column gets the one value where they meet ("rye 2012" ->
+    8,825), so the number is read from its own row and column, not from a line of text
+    where the columns have run together (edge case G5).
+    """
+    detail = json.loads(row["detail"])
+    hit.what = detail.get("label") or row["block_kind"]
+    if row["block_kind"] != "table":
+        return
+    if match_at is not None:
+        hit.cell = regions.cell_at(detail, row["block_text"], match_at)
+    if hit.cell is None and (found := regions.lookup(detail, words)):
+        hit.cell, hit.value = found[:2], found[2]
+
+
 def _add_next_page(conn: sqlite3.Connection, hit: Hit) -> None:
     """If the match is near the end of its page, point to how the next page begins.
 
@@ -551,13 +601,16 @@ def _add_next_page(conn: sqlite3.Connection, hit: Hit) -> None:
     without this the result would end mid-argument (edge case F1).
     """
     page = conn.execute(
-        "SELECT rendition_id, seq, text FROM block WHERE id = ?", (hit.block_id,)
+        "SELECT rendition_id, seq, text, kind FROM block WHERE id = ?", (hit.block_id,)
     ).fetchone()
+    if page["kind"] in ("table", "figure"):
+        return  # a table or figure is whole; its page has its own result
     if len(page["text"][hit.end_cp :].strip()) >= CONTINUES_WITHIN:
         return
-    after = conn.execute(
-        "SELECT file_page, seq, text FROM block WHERE rendition_id = ? AND seq = ?",
-        (page["rendition_id"], page["seq"] + 1),
+    after = conn.execute(  # the next page (tables and figures sit between pages)
+        "SELECT file_page, seq, text FROM block WHERE rendition_id = ? AND seq > ?"
+        " AND kind = ? ORDER BY seq LIMIT 1",
+        (page["rendition_id"], page["seq"], page["kind"]),
     ).fetchone()
     if after is None or not after["text"].strip():
         return
