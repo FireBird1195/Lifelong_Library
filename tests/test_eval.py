@@ -299,7 +299,7 @@ def test_eval_commands(tmp_path, monkeypatch, edition_a):
     invoke(runner, "eval", "add", "photosynthesis", "--kind", "abstain")
     assert "2 question(s)" in invoke(runner, "eval", "list")
     mine = invoke(runner, "eval", "run", "--split", "all")
-    assert "(library, all)" in mine and "missed:" not in mine
+    assert "(library, all, keywords only)" in mine and "missed:" not in mine
 
 
 # ---- checked against ranx, an independent implementation ------------------------------------

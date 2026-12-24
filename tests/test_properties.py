@@ -12,10 +12,12 @@ for *every* input:
 """
 
 import os
+import shutil
 import tempfile
 import unicodedata
 from pathlib import Path
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -78,12 +80,26 @@ def text_parser(path: Path) -> ParseResult:
     )
 
 
+_MADE: list[tuple[Path, Library]] = []
+
+
+@pytest.fixture(autouse=True)
+def _remove_generated_libraries():
+    """Each example makes a library; remove them all once the test ends."""
+    yield
+    while _MADE:
+        home, lib = _MADE.pop()
+        lib.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def library_with(*texts: str):
     """A fresh library holding one work whose pages are ``texts``."""
     home = Path(tempfile.mkdtemp(prefix="lifelong-prop-"))
     source = home / "generated.txt"
     source.write_text("\f".join(texts), encoding="utf-8")
     lib = Library(home / "library")
+    _MADE.append((home, lib))
     archive.PARSERS[".txt"] = ("text/plain", text_parser)
     try:
         return lib, lib.add_file(source)

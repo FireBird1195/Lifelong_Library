@@ -16,6 +16,7 @@ work currently uses, only live works), and ``rebuild`` throws it away and starts
 Every hit maps back to a page block and character offsets, so it can become an anchor.
 """
 
+import hashlib
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -24,7 +25,7 @@ from . import anchors, catalogue, quality
 from . import db as dbmod
 from .clock import utc_now
 
-CHUNKER = "lines-v3"  # v2: copyright and contents pages; v3: garbled pages (quality.py)
+CHUNKER = "lines-v4"  # v2: copyright, contents; v3: garbled pages; v4: text hashes
 
 TARGET_CHARS = 600  # roughly a paragraph or two
 SNIPPET_CHARS = 220
@@ -62,6 +63,8 @@ class Hit:
     next_page: int | None = None  # the match is near the end of its page: it may go on here
     next_opening: str | None = None  # the start of that next page
     end_cp: int = 0  # where the match ends in the page text
+    meaning_only: bool = False  # found by meaning search; none of your words is here
+    similarity: float | None = None  # closeness in meaning, 0 to 1, if meaning search ran
 
     @property
     def source(self) -> str:
@@ -177,10 +180,11 @@ def _add(conn: sqlite3.Connection, rendition_id: str) -> int:
         front = int(is_front_matter(block["text"]))
         weak = quality.problem(block["text"])
         for p in chunk(block["text"]):
+            digest = hashlib.sha256(p.text.encode("utf-8")).hexdigest()
             cur = conn.execute(
                 "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text,"
-                " front_matter, low_quality) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (rendition_id, block["id"], p.start, p.end, p.text, front, weak),
+                " front_matter, low_quality, text_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (rendition_id, block["id"], p.start, p.end, p.text, front, weak, digest),
             )
             conn.execute(
                 "INSERT INTO passage_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, p.text)
@@ -273,24 +277,39 @@ def _quote_for(block_text: str, start: int, end: int) -> str | None:
     return None
 
 
+_PASSAGE_COLUMNS = (
+    "p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
+    " b.text AS block_text, b.file_page, b.printed_label,"
+    " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
+)
+_PASSAGE_JOINS = (
+    " JOIN block b ON b.id = p.block_id"
+    " JOIN rendition r ON r.id = p.rendition_id"
+    " JOIN live_edition e ON e.id = r.edition_id"
+    " JOIN work w ON w.id = e.work_id"
+)
+
+
 def search(
-    conn: sqlite3.Connection, query: str, *, limit: int = 10, exact_only: bool = False
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    limit: int = 10,
+    exact_only: bool = False,
+    embedder=None,
 ) -> list[Hit]:
-    """Find passages for ``query``. Exact-spelling hits first, then BM25 order."""
+    """Find passages for ``query``. Exact-spelling hits first, then BM25 order.
+
+    With an ``embedder`` (see meaning.py), passages close in meaning join in, and the
+    order below the exact hits comes from fusing both rankings (``_fuse``).
+    """
     match = fts_query(query)
     sync(conn)
     pattern = literal_pattern(query)
     rows = conn.execute(
-        "SELECT p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
-        " bm25(passage_fts) AS score,"
-        " b.text AS block_text, b.file_page, b.printed_label,"
-        " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
-        " FROM passage_fts"
-        " JOIN passage p ON p.id = passage_fts.rowid"
-        " JOIN block b ON b.id = p.block_id"
-        " JOIN rendition r ON r.id = p.rendition_id"
-        " JOIN live_edition e ON e.id = r.edition_id"
-        " JOIN work w ON w.id = e.work_id"
+        f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
+        " FROM passage_fts JOIN passage p ON p.id = passage_fts.rowid"
+        f"{_PASSAGE_JOINS}"
         " WHERE passage_fts MATCH ?"
         " ORDER BY score LIMIT ?",
         (match, CANDIDATES),
@@ -336,9 +355,11 @@ def search(
 
     exact_pages = {h.block_id for h in exact_hits}
     word_hits = [h for h in word_hits if h.block_id not in exact_pages]
+    if embedder is not None and not exact_only:
+        exact_hits, word_hits = _fuse(conn, query, embedder, exact_hits, word_hits)
     # The real text first, then copyright and contents pages; within each, exact spellings
-    # before words only; and BM25 order within that (rows arrived in BM25 order, and
-    # Python's sort keeps that order for equal keys).
+    # before words only; and BM25 (or fused) order within that (Python's sort keeps the
+    # order of equal keys).
     hits = sorted(exact_hits + word_hits, key=lambda h: h.front_matter)
     known: dict[str, catalogue.Dates] = {}
     for hit in hits[:limit]:
@@ -349,6 +370,85 @@ def search(
     for i, hit in enumerate(hits[:limit], start=1):
         hit.rank = i
     return hits[:limit]
+
+
+# ---- combining keyword and meaning search ---------------------------------------------
+
+RRF_K = 60  # the usual constant: it damps the difference between ranks 1 and 2
+MEANING_CANDIDATES = 50
+MIN_SIMILARITY = 0.50  # a page found only by meaning must be at least this close
+
+
+def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit]):
+    """Reciprocal rank fusion of the keyword ranking and the meaning ranking, per page.
+
+    Each page scores 1/(60 + its keyword rank) + 1/(60 + its meaning rank); a page missing
+    from one list just gets nothing from it. Ranks, not raw scores, are combined because
+    BM25 scores and cosine similarities are on scales that cannot be compared. Exact
+    spellings still come first: a meaning match never outranks your exact words.
+    """
+    from . import meaning
+
+    near = meaning.nearest(conn, embedder.query(query), embedder.name, MEANING_CANDIDATES)
+    if not near:
+        return exact_hits, word_hits
+    keyword_rank = {h.block_id: i for i, h in enumerate(exact_hits + word_hits, start=1)}
+    similarity = dict(near)
+    ids = ",".join(str(pid) for pid, _ in near)
+    rows = {
+        r["id"]: r
+        for r in conn.execute(
+            f"SELECT {_PASSAGE_COLUMNS} FROM passage p{_PASSAGE_JOINS} WHERE p.id IN ({ids})"
+        )
+    }
+    meaning_rank: dict[int, int] = {}
+    best: dict[int, sqlite3.Row] = {}
+    for pid, _ in near:
+        row = rows.get(pid)
+        if row is None or row["block_id"] in meaning_rank:
+            continue
+        meaning_rank[row["block_id"]] = len(meaning_rank) + 1
+        best[row["block_id"]] = row
+
+    def fused(block_id: int) -> float:
+        score = 0.0
+        if block_id in keyword_rank:
+            score += 1 / (RRF_K + keyword_rank[block_id])
+        if block_id in meaning_rank:
+            score += 1 / (RRF_K + meaning_rank[block_id])
+        return score
+
+    added = []
+    for block_id, row in best.items():
+        if block_id in keyword_rank or similarity[row["id"]] < MIN_SIMILARITY:
+            continue
+        added.append(
+            Hit(
+                rank=0,
+                exact=False,
+                score=0.0,
+                work_id=row["work_id"],
+                title=row["title"],
+                edition_id=row["edition_id"],
+                edition_label=row["edition_label"],
+                file_page=row["file_page"],
+                printed_label=row["printed_label"],
+                block_id=block_id,
+                snippet=_snippet(row["text"], 0, 0),
+                quote=None,
+                front_matter=bool(row["front_matter"]),
+                matches=0,
+                low_quality=row["low_quality"],
+                end_cp=row["start_cp"] + len(row["text"]),
+                meaning_only=True,
+            )
+        )
+    for hit in exact_hits + word_hits + added:
+        best_row = best.get(hit.block_id)
+        if best_row is not None:
+            hit.similarity = round(similarity[best_row["id"]], 4)
+    order = lambda h: -fused(h.block_id)  # noqa: E731
+    return sorted(exact_hits, key=order), sorted(word_hits + added, key=order)
 
 
 def _add_next_page(conn: sqlite3.Connection, hit: Hit) -> None:

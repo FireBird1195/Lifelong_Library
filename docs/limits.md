@@ -65,5 +65,26 @@ What this means:
   on this machine, so an external drive (100 to 200 MB/s) is the limit: about 1.5 to 3
   hours per terabyte. A rotating partial check is planned for large libraries.
 
+## Meaning search at scale
+
+Each passage stores 1,024 numbers (4 KB). Measured on random unit vectors, one search
+comparing the question with every vector:
+
+| Passages | Extra database | sqlite-vec, every vector (used) | Bits first, then exact (not used) |
+| ---: | ---: | ---: | ---: |
+| 30,000 | about 120 MB | 70 ms | 8 ms, finds 6 of the right 10 |
+| 300,000 | about 1.2 GB | 0.7 s | 56 ms, finds 3 of the right 10 |
+
+A 300-page book makes about 1,000 passages, so 300,000 passages is about 300 books, and
+meaning search then adds about 0.7 s per search on this machine. That is acceptable now.
+Faster methods that skip vectors lose real answers, so they wait until the benchmark
+shows how much they lose on real text, where they do better than on random vectors.
+
+**Embedding is the slow part, and it happens once.** Measured here at about 0.13 s per
+passage of real book text on a 4-core CPU: a 300-page book takes about 2 minutes, and 100
+books about 4 hours.
+Indexing can stop and resume, and runs only for new text. Running the model on a GPU is
+planned and should be many times faster.
+
 The wider list of hard cases over a lifetime (conflicting sources, outdated advice, charts,
 sensitive topics) is in [`edge-cases.md`](edge-cases.md).

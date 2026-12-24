@@ -47,7 +47,7 @@ cd $HOME
 git clone https://github.com/FireBird1195/Lifelong_Library.git
 cd Lifelong_Library
 uv sync
-uv run pytest            # should end with "188 passed"
+uv run pytest            # should end with "201 passed, 1 skipped"
 uv run lib --help
 ```
 
@@ -126,6 +126,25 @@ because the caveat is often there; read that whole page with `lib page ed_... 43
 whose text looks garbled (a poor scan) are flagged, so check them against the book before
 quoting. See `docs/concepts/12-results-you-can-trust.md`.
 
+### Meaning search
+
+Keyword search misses a page that says the same thing in other words. Meaning search runs
+a small model on your machine (about 600 MB, downloaded once; nothing you search leaves
+the computer):
+
+```powershell
+uv sync --extra meaning                     # its optional parts
+uv run lib meaning setup                    # download the model and check every file
+uv run lib meaning index                    # embed every page; safe to stop and resume
+uv run lib meaning status                   # what is downloaded and indexed
+uv run lib search "how do I stop overspending"   # now finds pages in other words too
+uv run lib search "overspending" --no-meaning    # keywords only, for this search
+```
+
+Your exact words still come first. A page found only by meaning is labelled "similar
+meaning (0.62), none of your words". See `docs/concepts/15-meaning-search.md` for what the
+benchmark says, and what was tried and not kept.
+
 ### Benchmark
 
 Measure search with questions whose answers you know. Pin the quote that answers a
@@ -196,6 +215,7 @@ src/lifelong/
   backup.py      snapshots, verification, restore and restore drills
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
+  meaning.py     meaning search: local embeddings, stored once per text, fused by rank
   evaluate.py    the benchmark: known-answer questions, Hit@k, MRR, saved runs
   views.py       plain-text layouts, such as sources side by side
   journal.py     append-only thoughts, beliefs, decisions and reviews
@@ -221,6 +241,7 @@ The data model, in one line each:
 | deletion | (kind, ID) | A tombstone that hides a record everywhere. |
 | question | random ID `qst_` | A benchmark question and the citation that answers it. |
 | run | random ID `run_` | One scored benchmark run, with its settings. Immutable. |
+| embedding | (model, text SHA-256) | One passage's vector from one model. Disposable; rebuilt by `lib meaning index`. |
 
 ## Roadmap
 
@@ -249,14 +270,15 @@ are in [`docs/limits.md`](docs/limits.md).
    * more sources: video transcripts (with speakers), EPUB, web articles (saved as
      snapshots);
    * better parsing for hard PDFs, with figures and tables as citable blocks (G1 to G5).
-3. **Meaning search:** local embeddings fused with keyword search, kept only if the
-   benchmark says it helps.
+3. **Meaning search** (built): local embeddings fused with keyword search; dev MRR 0.58
+   to 0.94. Next: a larger benchmark, especially the holdout, then the reranker again.
 4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
    (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does
-   not cover a question, and on crisis topics it shows help first. Local by default; cloud
-   only when you allow it.
+   not cover a question, and on crisis topics it shows help first. Runs on Ollama by
+   default; Claude, ChatGPT, Gemini or any OpenAI-compatible service with your own key,
+   only for records you allow (`docs/decisions/0010-model-providers.md`).
 5. **Reflection:** decision reviews, spaced re-reading, and a read-only "council" of roles.
 6. **For everyone** (last): life questions as first-class records (problem, evidence,
    viewpoint, decision, review); a local browser app with a one-click Windows install; a
