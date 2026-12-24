@@ -186,11 +186,18 @@ def _drop(conn: sqlite3.Connection, rendition_id: str) -> None:
 def _add(conn: sqlite3.Connection, rendition_id: str) -> int:
     count = 0
     blocks = conn.execute(
-        "SELECT id, text FROM block WHERE rendition_id = ? ORDER BY seq", (rendition_id,)
+        "SELECT id, text, file_page FROM block WHERE rendition_id = ? ORDER BY seq",
+        (rendition_id,),
     ).fetchall()
+    report = conn.execute(
+        "SELECT report_json FROM rendition WHERE id = ?", (rendition_id,)
+    ).fetchone()
+    from_images = quality.ocr_pages(report[0] if report else None)
     for block in blocks:
         front = int(is_front_matter(block["text"]))
         weak = quality.problem(block["text"])
+        if block["file_page"] in from_images:
+            weak = quality.OCR_REASON + (f", and {weak}" if weak else "")
         for p in chunk(block["text"]):
             digest = hashlib.sha256(p.text.encode("utf-8")).hexdigest()
             cur = conn.execute(

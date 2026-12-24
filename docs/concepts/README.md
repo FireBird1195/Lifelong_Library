@@ -24,3 +24,4 @@ answer them before opening the answers.
 | 16 | [Reading e-books](16-reading-e-books.md) | `parsers/epub.py`, `parsers/mobi.py`, `search.py` |
 | 17 | [Talks and videos: transcripts](17-transcripts.md) | `parsers/captions.py` |
 | 18 | [Saving web articles](18-saving-web-articles.md) | `parsers/web.py`, `fetch.py` |
+| 19 | [Reading scanned pages (OCR)](19-reading-scanned-pages.md) | `ocr.py`, `quality.py` |

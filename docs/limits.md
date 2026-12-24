@@ -10,7 +10,7 @@ changes and a test keeps it true.
 | Case | What happens today | Verdict | Plan |
 | --- | --- | --- | --- |
 | Same file imported twice, or renamed | Second import says `reused`; still one work | good | |
-| Scanned pages (images, no text) | Imported, marked `no_text` with the page numbers; not searchable | honest, incomplete | OCR in the "hard PDFs" step |
+| Scanned pages (images, no text) | Imported, marked `no_text` with the page numbers; `lib ocr` reads them into a new rendition, marked "read by OCR" | done (optional extra) | Tables and figures keep no structure; words in spaced capitals can run together |
 | File names with spaces, accents, Hindi, `.PDF` | Imported normally | good | |
 | Missing file | Clear error, nothing stored | good | |
 | Disk full while copying the file | Checked first: refused with a plain message if free space is under twice the file size plus 50 MB; a full disk mid-copy is still a clean error | good | |

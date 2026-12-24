@@ -64,7 +64,10 @@ class Receipt:
         name = Path(self.path).name
         line = f"{self.status:8} {name}: {self.pages} {self.unit}s, edition {self.edition_id}"
         if self.pages_without_text:
-            line += f" (no text on {self.unit}s {page_ranges(self.pages_without_text)})"
+            line += f" (no text on {self.unit}s {page_ranges(self.pages_without_text)}"
+            if self.unit == "page":
+                line += f"; to read them as images: lib ocr {self.edition_id}"
+            line += ")"
         if self.pages_low_quality:
             line += (
                 f" (text looks garbled on {self.unit}s {page_ranges(self.pages_low_quality)},"

@@ -20,6 +20,8 @@ meaning = [
 # The off-site copy (offsite.py) keeps restic's password in the system credential store.
 # restic itself is a separate program: winget install restic.restic.
 offsite = ["keyring>=25"]
+# OCR for picture-only PDF pages (ocr.py): ONNX models inside the package, no PyTorch.
+ocr = ["rapidocr-onnxruntime>=1.4", "pypdfium2>=4.30"]
 
 [project.scripts]
 lib = "lifelong.cli:app"
