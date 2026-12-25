@@ -19,6 +19,8 @@ How it fits the rest of the library:
   or before ``lib meaning index``, search is keyword search exactly as before.
 * **Exact search.** sqlite-vec compares the question with every stored vector inside
   SQLite, about 70 ms per 30,000 passages (``docs/limits.md``).
+* **Small.** Each number is stored in one byte instead of four (``to_int8``), which keeps
+  the same results almost everywhere (``docs/decisions/0017-smaller-database.md``).
 
 How results are combined is in ``search.py`` (reciprocal rank fusion); whether it helps
 is decided by the benchmark, not by this docstring (``docs/concepts/15-meaning-search.md``).
@@ -161,6 +163,61 @@ class Embedder:
 # ---- the vector index -------------------------------------------------------------------
 
 
+def to_int8(vector: bytes) -> bytes:
+    """Store a float32 vector in a quarter of the space: each number as a whole number.
+
+    Cosine similarity ignores a vector's length, so each vector gets its own scale (its
+    largest number becomes 127) and no scale has to be stored. Measured on 6,772
+    passages of real books and 304 questions: 99.2% of each top 10 stayed the same, and
+    so did the first result for 99.3% of questions.
+    """
+    import numpy as np
+
+    numbers = np.frombuffer(vector, dtype=np.float32)
+    peak = float(np.abs(numbers).max()) if numbers.size else 0.0
+    if peak == 0.0:
+        return bytes(numbers.size)
+    return np.round(numbers * (127.0 / peak)).astype(np.int8).tobytes()
+
+
+def convert_old_vectors(conn: sqlite3.Connection) -> int:
+    """Move vectors saved before migration 0011 (4-byte numbers) into the 1-byte table.
+
+    Embedding again would take hours for a large library; converting takes seconds. Runs
+    once: the old table is dropped afterwards. Returns how many vectors were converted.
+    """
+    old = conn.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'embedding_float32'"
+    ).fetchone()
+    if old is None:
+        return 0
+    empty = conn.execute("SELECT 1 FROM embedding_float32 LIMIT 1").fetchone() is None
+    if not empty:
+        try:
+            import numpy  # noqa: F401  (to_int8 needs it; only the meaning extra has it)
+        except ImportError:
+            return 0  # kept until the meaning extra is installed
+        conn.create_function("lifelong_to_int8", 1, to_int8, deterministic=True)
+    own = not conn.in_transaction
+    if own:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        moved = 0
+        if not empty:
+            moved = conn.execute(
+                "INSERT OR IGNORE INTO embedding (model, text_sha256, vector)"
+                " SELECT model, text_sha256, lifelong_to_int8(vector) FROM embedding_float32"
+            ).rowcount
+        conn.execute("DROP TABLE embedding_float32")
+        if own:
+            conn.execute("COMMIT")
+    except Exception:
+        if own:
+            conn.execute("ROLLBACK")
+        raise
+    return moved
+
+
 def load_vec(conn: sqlite3.Connection) -> None:
     """Load sqlite-vec into this connection (once)."""
     try:
@@ -183,6 +240,7 @@ def load_vec(conn: sqlite3.Connection) -> None:
 
 def pending(conn: sqlite3.Connection, model: str) -> list[tuple[str, str]]:
     """(text_sha256, text) for searchable passages with no vector from ``model`` yet."""
+    convert_old_vectors(conn)
     return conn.execute(
         "SELECT p.text_sha256, min(p.text) FROM passage p"
         " WHERE p.text_sha256 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM embedding e"
@@ -194,12 +252,16 @@ def pending(conn: sqlite3.Connection, model: str) -> list[tuple[str, str]]:
 
 def coverage(conn: sqlite3.Connection, model: str) -> tuple[int, int]:
     """(passages with a vector, all passages) in the search index."""
+    from . import search as searching
+
+    searching.sync(conn)  # after an index change (migration 0011) the index starts empty
+    convert_old_vectors(conn)
     done = conn.execute(
-        "SELECT count(*) FROM passage p JOIN embedding e"
+        "SELECT count(*) FROM passage_span p JOIN embedding e"
         " ON e.text_sha256 = p.text_sha256 AND e.model = ?",
         (model,),
     ).fetchone()[0]
-    return done, conn.execute("SELECT count(*) FROM passage").fetchone()[0]
+    return done, conn.execute("SELECT count(*) FROM passage_span").fetchone()[0]
 
 
 def index(conn: sqlite3.Connection, embedder, *, progress=None) -> int:
@@ -215,7 +277,10 @@ def index(conn: sqlite3.Connection, embedder, *, progress=None) -> int:
         try:
             conn.executemany(
                 "INSERT OR IGNORE INTO embedding (model, text_sha256, vector) VALUES (?, ?, ?)",
-                [(embedder.name, sha, vec) for (sha, _), vec in zip(batch, vectors, strict=True)],
+                [
+                    (embedder.name, sha, to_int8(vec))
+                    for (sha, _), vec in zip(batch, vectors, strict=True)
+                ],
             )
             conn.execute("COMMIT")
         except Exception:
@@ -228,9 +293,10 @@ def index(conn: sqlite3.Connection, embedder, *, progress=None) -> int:
 
 def forget_unused(conn: sqlite3.Connection) -> int:
     """Delete vectors whose text is no longer in the index (old editions, deleted works)."""
+    convert_old_vectors(conn)
     cur = conn.execute(
         "DELETE FROM embedding WHERE NOT EXISTS"
-        " (SELECT 1 FROM passage p WHERE p.text_sha256 = embedding.text_sha256)"
+        " (SELECT 1 FROM passage_span p WHERE p.text_sha256 = embedding.text_sha256)"
     )
     return cur.rowcount
 
@@ -240,10 +306,11 @@ def nearest(
 ) -> list[tuple[int, float]]:
     """The ``k`` passages closest in meaning: (passage id, cosine similarity), best first."""
     load_vec(conn)
+    convert_old_vectors(conn)
     rows = conn.execute(
-        "SELECT p.id, 1 - vec_distance_cosine(e.vector, ?) AS similarity"
-        " FROM passage p JOIN embedding e ON e.text_sha256 = p.text_sha256 AND e.model = ?"
+        "SELECT p.id, 1 - vec_distance_cosine(vec_int8(e.vector), vec_int8(?)) AS similarity"
+        " FROM passage_span p JOIN embedding e ON e.text_sha256 = p.text_sha256 AND e.model = ?"
         " ORDER BY similarity DESC LIMIT ?",
-        (query_vector, model, k),
+        (to_int8(query_vector), model, k),
     ).fetchall()
     return [(r[0], r[1]) for r in rows]

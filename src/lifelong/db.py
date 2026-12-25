@@ -12,6 +12,7 @@ from pathlib import Path
 from .clock import utc_now
 
 MIN_SQLITE = (3, 37, 0)  # STRICT tables need 3.37
+PAGE_SIZE = 16384
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
@@ -24,6 +25,10 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # Pages of 16 KB instead of 4 KB: a 2,000-character page of a book fills most of a
+    # 4 KB database page and wastes the rest. Takes effect only in a new database; an
+    # existing one changes with `lib compact` (docs/decisions/0017-smaller-database.md).
+    conn.execute(f"PRAGMA page_size = {PAGE_SIZE}")
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")  # readers never block the writer
         conn.execute("PRAGMA synchronous = FULL")  # survive power loss after COMMIT
@@ -123,3 +128,28 @@ class Transaction:
     def __exit__(self, exc_type, exc, tb) -> bool:
         self.conn.execute("ROLLBACK" if exc_type else "COMMIT")
         return False
+
+
+def compact(conn: sqlite3.Connection) -> None:
+    """Rewrite the database file without its free space, in pages of ``PAGE_SIZE``.
+
+    Deleting rows leaves free pages inside the file, and an archive made before 16 KB
+    pages keeps 4 KB ones; only rewriting the file fixes either. ``VACUUM`` does that as
+    one transaction: if it stops part way, the old file is still whole. It needs free
+    disk space of about twice the database, and no other program using the library.
+    """
+    conn.execute("INSERT INTO passage_fts (passage_fts) VALUES ('optimize')")  # merge segments
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.execute("PRAGMA journal_mode = DELETE")  # the page size cannot change in WAL mode
+    try:
+        conn.execute(f"PRAGMA page_size = {PAGE_SIZE}")
+        conn.execute("VACUUM")
+    finally:
+        conn.execute("PRAGMA journal_mode = WAL")
+
+
+def free_space(conn: sqlite3.Connection) -> tuple[int, bool]:
+    """(bytes of free pages inside the file, whether it still uses an older page size)."""
+    page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+    free = conn.execute("PRAGMA freelist_count").fetchone()[0] * page_size
+    return free, page_size != PAGE_SIZE

@@ -1,7 +1,7 @@
 # Limits and edge cases
 
 What the library does with large collections and with bad files, as **tested**, not as
-hoped. Each row says what happened in a probe run on 2026-12-20 (Linux, 4 CPU cores) or
+hoped. Each row says what happened in a probe run on 2026-12-20 (Linux, 4 CPU cores; the size tables on 2026-12-25) or
 what a test now checks, and what is planned where the behaviour is not good enough yet. When a fix lands, its row
 changes and a test keeps it true.
 
@@ -30,17 +30,24 @@ changes and a test keeps it true.
 
 ## Size
 
-Measured with a synthetic library: books of 300 pages, about 2,000 characters of text per
-page, words drawn with a realistic frequency curve. Search times are medians of five runs
-for nine kinds of query (rare and common words, phrases, `ROW_NUMBER()`, a word that is
-not there).
+Measured with `scripts/scale_test.py` (run it yourself: the same seed builds the same
+library), on 2026-12-25: invented books of 300 pages, about 2,000 characters of text per
+page, words drawn with a realistic frequency curve. Search times are medians of five runs.
 
-| Pages | Books | Database | Index build | Median search | Slowest search |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 3,000 | 10 | 25 MB | 0.2 s | 0.7 ms | 8 ms |
-| 30,000 | 100 | 245 MB | 2.5 s | 4.4 ms | 52 ms |
-| 300,000 | 1,000 | 2.4 GB | 33 s | 32 ms | 546 ms |
-| 1,000,000 | 3,334 | 8.1 GB | 94 s | 116 ms | 1.8 s |
+| Books | Pages | Text | Database | Page text | Passages | Keyword index | Index build | Typical search | Slowest search |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 3,000 | 6 MB | 15 MB | 7 MB | 4 MB | 3 MB | 1.7 s | 2 ms | 38 ms |
+| 100 | 30,000 | 60 MB | 137 MB | 72 MB | 39 MB | 24 MB | 17 s | 13 ms | 210 ms |
+| 1,000 | 300,000 | 600 MB | 1.35 GB | 720 MB | 390 MB | 234 MB | 196 s | 50 ms | 2.2 s |
+
+"Typical" is the middle of eight kinds of query (rare and common words, phrases,
+`ROW_NUMBER()`, a word that is not there); "slowest" is a word that is in nearly every
+passage.
+
+Before decision 0017 (the same probe, the same code otherwise): 27 MB, 265 MB and 2.6 GB
+for 10, 100 and 1,000 books, and 931 MB instead of 325 MB for 100 books with meaning
+vectors. Benchmark scores were identical before and after, and search speed was the same
+within the noise between runs.
 
 What this means:
 
@@ -48,38 +55,44 @@ What this means:
   plain files named by their hash, so their total size is limited only by the disk. A
   terabyte of video yields little text; a terabyte of text-heavy PDFs could be 30 million
   pages, far beyond what was tested.
+* **The database is about 2.3 times the size of the text** (4.4 before), and 5.4 times
+  with meaning vectors (15.5 before). What is left: page text takes 1.2 times its size;
+  passages, most of it two indexes, about 0.65; the keyword index about 0.4. Storing the
+  passage text hashes as bytes instead of 64 hex characters would save about a sixth.
+* **A library made before December 2026 shrinks only after `lib compact`.** The new
+  layout frees space inside the file, but only rewriting the file returns it to the disk
+  and moves it to 16 KB pages. A copy of the real-books test library went from 50 MB to
+  17 MB. It needs free space of about twice the database while it runs.
 * **Search time grows in step with the library.** Ranking looks at every passage that
-  contains the words, so the slowest searches (very common words) grow linearly: about
-  half a second at 1,000 books and 1.8 seconds at 3,334 books. That is fine for a personal library and not for 30
-  million pages. Fixes, in order of cost: skip very common words, search in shards, or
-  move to an engine that stops early (Tantivy). The benchmark's latency numbers will show
-  when it is needed.
-* **The database is 4 times the size of the text.** Measured: page text uses 2 times its
-  size, because a 2,000-character page fills most of a 4 KB database page and the rest
-  is wasted; passages store a second copy of the text; the index adds the rest. Larger
-  database pages and passages that point into the page text instead of copying it should
-  bring this to under 2 times.
-* **Backups copy the whole database every time.** Files are copied once and shared, but at
-  2.4 GB of database each snapshot is 2.4 GB. `lib prune-backups` keeps 7 daily, 4 weekly,
-  12 monthly and one a year (about two dozen after two years), after a drill passes.
+  contains the words, so a word on nearly every page is slow: about 2 seconds at 1,000
+  books. That is fine for a personal library and not for 30 million pages. Fixes, in
+  order of cost: skip very common words, search in shards, or move to an engine that
+  stops early (Tantivy).
+* **Building the index is slower than it was** (196 s for 1,000 books; 33 s in the first
+  probe), because each page is now checked for front matter and garbled text and each
+  passage is hashed for meaning search. It runs once per new book, so it is not urgent.
+* **Backups copy the whole database every time.** Files are copied once and shared, but
+  each snapshot holds a full copy of the database, now half the size it was. `lib
+  prune-backups` keeps 7 daily, 4 weekly, 12 monthly and one a year (about two dozen
+  after two years), after a drill passes.
 * **Checking every file takes as long as reading the disk.** Hashing runs at about 1.2 GB/s
   on this machine, so an external drive (100 to 200 MB/s) is the limit: about 1.5 to 3
   hours per terabyte. A rotating partial check is planned for large libraries.
 
 ## Meaning search at scale
 
-Each passage stores 1,024 numbers (4 KB). Measured on random unit vectors, one search
-comparing the question with every vector:
+Each passage stores 1,024 numbers of one byte each (1 KB; decision 0017). Measured with
+`scripts/scale_test.py --vectors`, one search comparing the question with every vector:
 
-| Passages | Extra database | sqlite-vec, every vector (used) | Bits first, then exact (not used) |
+| Books | Passages | Vectors | Every vector compared |
 | ---: | ---: | ---: | ---: |
-| 30,000 | about 120 MB | 70 ms | 8 ms, finds 6 of the right 10 |
-| 300,000 | about 1.2 GB | 0.7 s | 56 ms, finds 3 of the right 10 |
+| 10 | 15,000 | 19 MB | 27 ms |
+| 100 | 149,000 | 188 MB | 270 ms |
 
-A 300-page book makes about 1,000 passages, so 300,000 passages is about 300 books, and
-meaning search then adds about 0.7 s per search on this machine. That is acceptable now.
-Faster methods that skip vectors lose real answers, so they wait until the benchmark
-shows how much they lose on real text, where they do better than on random vectors.
+A full 300-page book makes about 1,500 passages, so meaning search adds about a quarter
+of a second per 100 books on this machine. That is acceptable now. Faster methods that
+skip vectors lose real answers (on random vectors, comparing bits first found only 3 of
+the right 10), so they wait until the benchmark shows how much they lose on real text.
 
 **Embedding is the slow part, and it happens once.** Measured here at about 0.13 s per
 passage of real book text on a 4-core CPU: a 300-page book takes about 2 minutes, and 100

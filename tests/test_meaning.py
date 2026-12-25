@@ -211,3 +211,44 @@ def test_the_real_model_finds_a_paraphrase(lib, add_pages):
     meaning.index(lib.conn, embedder)
     hits = searching.search(lib.conn, "how do I build up savings", embedder=embedder)
     assert len(hits) == 1 and hits[0].meaning_only and "invest the money" in hits[0].snippet
+
+
+# ---- storing vectors small (migration 0011) ------------------------------------------------
+
+
+def test_one_byte_numbers_keep_the_order_of_similar_vectors():
+    rng = np.random.default_rng(3)
+    vectors = rng.standard_normal((200, meaning.DIMS)).astype(np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    question = vectors[0] + 0.5 * rng.standard_normal(meaning.DIMS).astype(np.float32)
+    small = np.stack(
+        [np.frombuffer(meaning.to_int8(v.tobytes()), dtype=np.int8) for v in vectors]
+    ).astype(np.float32)
+    assert len(meaning.to_int8(vectors[0].tobytes())) == meaning.DIMS  # a quarter of 4 bytes
+    exact = np.argsort(-(vectors @ question))[:10]
+    small /= np.linalg.norm(small, axis=1, keepdims=True)
+    rough = np.argsort(-(small @ question))[:10]
+    assert exact[0] == rough[0] and len(set(exact) & set(rough)) >= 9
+    assert meaning.to_int8(bytes(16)) == bytes(4)  # an all-zero vector stays zero
+
+
+def test_vectors_saved_before_the_change_are_converted_not_embedded_again(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    before = len(embedder.embedded)
+    # Put the library back as it was before migration 0011: 4-byte numbers, old table.
+    lib.conn.execute(
+        "CREATE TABLE embedding_float32 (model TEXT NOT NULL, text_sha256 TEXT NOT NULL,"
+        " vector BLOB NOT NULL, PRIMARY KEY (model, text_sha256)) STRICT, WITHOUT ROWID"
+    )
+    texts = dict(lib.conn.execute("SELECT text_sha256, text FROM passage"))
+    lib.conn.executemany(
+        "INSERT INTO embedding_float32 VALUES (?, ?, ?)",
+        [(embedder.name, sha, embedder._vector(text)) for sha, text in texts.items()],
+    )
+    lib.conn.execute("DELETE FROM embedding")
+    assert meaning.coverage(lib.conn, embedder.name) == (3, 3)  # converted on first use
+    assert meaning.index(lib.conn, embedder) == 0
+    assert len(embedder.embedded) == before  # nothing was embedded again
+    old = "SELECT count(*) FROM sqlite_schema WHERE name = 'embedding_float32'"
+    assert lib.conn.execute(old).fetchone()[0] == 0
+    assert "money" in searching.search(lib.conn, "cash", embedder=embedder)[0].snippet

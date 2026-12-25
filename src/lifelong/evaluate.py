@@ -421,7 +421,7 @@ def config(conn: sqlite3.Connection, embedder=None) -> dict:
         "candidates": searching.CANDIDATES,
         "depth": DEPTH,
         "works": conn.execute("SELECT count(DISTINCT work_id) FROM live_edition").fetchone()[0],
-        "passages": conn.execute("SELECT count(*) FROM passage").fetchone()[0],
+        "passages": conn.execute("SELECT count(*) FROM passage_span").fetchone()[0],
     }
 
 
