@@ -314,7 +314,13 @@ def test_the_block_rebuild_keeps_every_block_citation_and_rule(tmp_path, monkeyp
         ).fetchone()[0]
         quote = " ".join(page.split()[:4])
         anchor = anchors.pin(old.conn, receipt.edition_id, 1, quote)
-        searching.sync(old.conn)  # the search index points at blocks too
+        # The search index points at blocks too (written as the code before 0011 did).
+        old.conn.execute(
+            "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text)"
+            " SELECT rendition_id, id, 0, length(text), text FROM block WHERE rendition_id = ?",
+            (receipt.rendition_id,),
+        )
+        old.conn.execute("INSERT INTO passage_fts (passage_fts) VALUES ('rebuild')")
         assert old.conn.execute("SELECT count(*) FROM passage").fetchone()[0] > 0
         before = old.conn.execute("SELECT * FROM block ORDER BY id").fetchall()
     monkeypatch.setattr(db, "_migration_files", every)

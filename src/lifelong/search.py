@@ -183,7 +183,7 @@ def _drop(conn: sqlite3.Connection, rendition_id: str) -> None:
         " SELECT 'delete', id, text FROM passage WHERE rendition_id = ?",
         (rendition_id,),
     )
-    conn.execute("DELETE FROM passage WHERE rendition_id = ?", (rendition_id,))
+    conn.execute("DELETE FROM passage_span WHERE rendition_id = ?", (rendition_id,))
     conn.execute("DELETE FROM search_index_state WHERE rendition_id = ?", (rendition_id,))
 
 
@@ -202,12 +202,19 @@ def _add(conn: sqlite3.Connection, rendition_id: str) -> int:
         weak = quality.problem(block["text"])
         if block["file_page"] in from_images:
             weak = quality.OCR_REASON + (f", and {weak}" if weak else "")
-        for p in chunk(block["text"]):
-            digest = hashlib.sha256(p.text.encode("utf-8")).hexdigest()
+        text = block["text"]
+        for p in chunk(text):
+            encoded = p.text.encode("utf-8")
+            # The text is not stored twice: the passage view reads it from the block by
+            # byte position (migration 0011), so both kinds of position are kept.
+            byte_at = len(text[: p.start].encode("utf-8"))
+            byte_end = byte_at + len(encoded)
+            digest = hashlib.sha256(encoded).hexdigest()
             cur = conn.execute(
-                "INSERT INTO passage (rendition_id, block_id, start_cp, end_cp, text,"
-                " front_matter, low_quality, text_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (rendition_id, block["id"], p.start, p.end, p.text, front, weak, digest),
+                "INSERT INTO passage_span (rendition_id, block_id, start_cp, end_cp,"
+                " start_byte, end_byte, front_matter, low_quality, text_sha256)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (rendition_id, block["id"], p.start, p.end, byte_at, byte_end, front, weak, digest),
             )
             conn.execute(
                 "INSERT INTO passage_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, p.text)
@@ -246,7 +253,7 @@ def sync(conn: sqlite3.Connection) -> dict[str, int]:
 def rebuild(conn: sqlite3.Connection) -> dict[str, int]:
     """Throw the whole index away and build it again from the archive."""
     with dbmod.Transaction(conn):
-        conn.execute("DELETE FROM passage")
+        conn.execute("DELETE FROM passage_span")
         conn.execute("DELETE FROM search_index_state")
         conn.execute("INSERT INTO passage_fts (passage_fts) VALUES ('rebuild')")
     return sync(conn)
@@ -360,8 +367,10 @@ def _quote_for(block_text: str, start: int, end: int) -> str | None:
     return None
 
 
+# Read from passage_span, not the passage view: the block's text is fetched anyway, so the
+# passage's text is cut from it here (_with_text) instead of a second time inside SQLite.
 _PASSAGE_COLUMNS = (
-    "p.id, p.block_id, p.start_cp, p.text, p.front_matter, p.low_quality,"
+    "p.id, p.block_id, p.start_cp, p.end_cp, p.front_matter, p.low_quality,"
     " b.text AS block_text, b.file_page, b.printed_label, b.kind AS block_kind, b.detail,"
     " e.id AS edition_id, e.label AS edition_label, w.id AS work_id, w.title"
 )
@@ -373,15 +382,21 @@ _PASSAGE_JOINS = (
 )
 
 
-def _keyword_rows(conn: sqlite3.Connection, match: str) -> list[sqlite3.Row]:
-    return conn.execute(
-        f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
-        " FROM passage_fts JOIN passage p ON p.id = passage_fts.rowid"
-        f"{_PASSAGE_JOINS}"
-        " WHERE passage_fts MATCH ?"
-        " ORDER BY score LIMIT ?",
-        (match, CANDIDATES),
-    ).fetchall()
+def _with_text(rows) -> list[dict]:
+    return [{**dict(r), "text": r["block_text"][r["start_cp"] : r["end_cp"]]} for r in rows]
+
+
+def _keyword_rows(conn: sqlite3.Connection, match: str) -> list[dict]:
+    return _with_text(
+        conn.execute(
+            f"SELECT {_PASSAGE_COLUMNS}, bm25(passage_fts) AS score"
+            " FROM passage_fts JOIN passage_span p ON p.id = passage_fts.rowid"
+            f"{_PASSAGE_JOINS}"
+            " WHERE passage_fts MATCH ?"
+            " ORDER BY score LIMIT ?",
+            (match, CANDIDATES),
+        )
+    )
 
 
 def search(
@@ -495,12 +510,15 @@ def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit
     ids = ",".join(str(pid) for pid, _ in near)
     rows = {
         r["id"]: r
-        for r in conn.execute(
-            f"SELECT {_PASSAGE_COLUMNS} FROM passage p{_PASSAGE_JOINS} WHERE p.id IN ({ids})"
+        for r in _with_text(
+            conn.execute(
+                f"SELECT {_PASSAGE_COLUMNS} FROM passage_span p{_PASSAGE_JOINS}"
+                f" WHERE p.id IN ({ids})"
+            )
         )
     }
     meaning_rank: dict[int, int] = {}
-    best: dict[int, sqlite3.Row] = {}
+    best: dict[int, dict] = {}
     for pid, _ in near:
         row = rows.get(pid)
         if row is None or row["block_id"] in meaning_rank:

@@ -6,6 +6,7 @@ Every command prints IDs you can paste into the next command.
 
 import os
 import shutil
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
@@ -13,6 +14,7 @@ import typer
 
 from . import anchors, catalogue, journal, meaning, quality, retention, views, voices
 from . import backup as backups
+from . import db as dbmod
 from . import evaluate as evals
 from . import fetch as fetching
 from . import ocr as ocrs
@@ -1334,17 +1336,48 @@ def check(quick: Annotated[bool, typer.Option(help="Skip rehashing files")] = Fa
         shas = [r[0] for r in lib.conn.execute("SELECT sha256 FROM blob")]
         backups.verify_blobs(lib.blobs, shas, result, rehash=not quick)
         leftovers = lib.unrecorded_files()
+        free, old_pages = dbmod.free_space(lib.conn)
+        free_mb = free // 2**20
     for problem in result.problems:
         typer.echo(f"  {problem}")
     if not result.ok:
         fail("the library has problems; restore from a backup or ask for help")
     typer.echo(f"ok: database intact, {result.checked_blobs} file(s) checked")
+    if free_mb >= COMPACT_HINT_MB or old_pages:
+        reasons = [f"{free_mb} MB of it is free space"] if free_mb >= COMPACT_HINT_MB else []
+        reasons += ["it uses small pages"] if old_pages else []
+        typer.echo(f"note: the database can be smaller ({' and '.join(reasons)}): lib compact")
     if leftovers:
         size = sum(p.stat().st_size for p in leftovers) // 2**20
         typer.echo(
             f"note: {len(leftovers)} file(s) ({size} MB) left by imports that did not finish."
             " Nothing refers to them. Remove them with: lib clean"
         )
+
+
+COMPACT_HINT_MB = 50
+
+
+@app.command()
+def compact() -> None:
+    """Make the database file smaller: drop its free space and use 16 KB pages."""
+    with open_library() as lib:
+        files = sorted(lib.home.glob("archive.sqlite*"))
+        before = sum(f.stat().st_size for f in files)
+        needed = 2 * before + 50 * 2**20
+        free = shutil.disk_usage(lib.home).free
+        if free < needed:
+            fail(
+                f"not enough free disk space: {free // 2**20} MB free, about"
+                f" {needed // 2**20} MB needed while the file is rewritten"
+            )
+        typer.echo(f"rewriting the database ({before // 2**20} MB); this can take a while ...")
+        try:
+            dbmod.compact(lib.conn)
+        except sqlite3.OperationalError as exc:
+            fail(f"not compacted, nothing changed: {exc}. Close other programs using it.")
+        after = sum(f.stat().st_size for f in lib.home.glob("archive.sqlite*"))
+    typer.echo(f"done: {before // 2**20} MB -> {after // 2**20} MB")
 
 
 @app.command()

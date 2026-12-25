@@ -118,3 +118,42 @@ def test_case_and_accents_are_ignored(lib):
     assert searching.search(lib.conn, "naive")[0].file_page == 1
     hindi = searching.search(lib.conn, "नमस्ते")
     assert hindi and hindi[0].exact
+
+
+# ---- passages point into their page (migration 0011) ---------------------------------------
+
+
+def test_passages_store_no_copy_of_the_text_and_read_it_back_exactly(lib, add_pages):
+    tricky = "\n".join(
+        [
+            "Café crème before the null\x00character and after it.",
+            "Emoji 😀 and a combining accent: e\u0301 then ragout.",
+            "Tabs\tand    spaces stay as they were.",
+        ]
+        + [f"line {i} " + "word " * 12 for i in range(20)]
+    )
+    add_pages(lib, "tricky", tricky)
+    searching.sync(lib.conn)
+    columns = [r[1] for r in lib.conn.execute("PRAGMA table_info(passage_span)")]
+    assert "text" not in columns  # the page text is stored once, in its block
+    rows = lib.conn.execute(
+        "SELECT p.start_cp, p.end_cp, p.text, b.text FROM passage p"
+        " JOIN block b ON b.id = p.block_id"
+    ).fetchall()
+    assert len(rows) > 1
+    for start, end, text, page in rows:
+        assert text == page[start:end]  # byte positions survive NUL, emoji and accents
+    assert searching.search(lib.conn, "character")  # a word after the NUL is found
+    assert searching.search(lib.conn, "ragout")[0].exact
+
+
+def test_dropping_a_rendition_leaves_the_full_text_index_consistent(lib, two_editions):
+    a, b = two_editions
+    searching.sync(lib.conn)
+    lib.delete_work(a.work_id, "test")  # both editions leave the index
+    searching.sync(lib.conn)
+    assert lib.conn.execute("SELECT count(*) FROM passage_span").fetchone()[0] == 0
+    # FTS5 removes words using the text it was given; if the view returned different
+    # text, this check would fail.
+    lib.conn.execute("INSERT INTO passage_fts (passage_fts, rank) VALUES ('integrity-check', 1)")
+    assert not searching.search(lib.conn, "ROW_NUMBER()")

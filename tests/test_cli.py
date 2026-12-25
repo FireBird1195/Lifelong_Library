@@ -124,3 +124,28 @@ def test_search_commands(tmp_path, monkeypatch, edition_a, edition_b):
     assert "removed 0" in run(runner, "index", "--rebuild")
     empty = runner.invoke(app, ["search", "()"])
     assert empty.exit_code == 1
+
+
+def test_compact_moves_an_old_library_to_large_pages_and_keeps_everything(
+    tmp_path, monkeypatch, edition_a
+):
+    import sqlite3
+
+    home = tmp_path / "home"
+    home.mkdir()
+    old = sqlite3.connect(home / "archive.sqlite")  # a library made before 16 KB pages
+    old.execute("PRAGMA page_size = 4096")
+    old.execute("CREATE TABLE made_before (x)")
+    old.close()
+    monkeypatch.setenv("LIFELONG_HOME", str(home))
+    runner = CliRunner()
+    run(runner, "add", str(edition_a))
+    assert "lib compact" in run(runner, "check", "--quick")
+    out = run(runner, "compact")
+    assert out.splitlines()[-1].startswith("done: ")
+    conn = sqlite3.connect(home / "archive.sqlite")
+    assert conn.execute("PRAGMA page_size").fetchone()[0] == 16384
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    conn.close()
+    assert "lib compact" not in run(runner, "check", "--quick")
+    assert "[exact]" in run(runner, "search", "ROW_NUMBER()")

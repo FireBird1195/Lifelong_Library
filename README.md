@@ -230,7 +230,10 @@ uv run lib offsite prune E:\Offsite                     # the same keep rule, of
 See `docs/concepts/06-backups-you-can-trust.md` for why each step exists.
 
 `lib check` checks the live library and points out files left behind by an import that
-crashed; `lib clean` removes those (never a file that is recorded).
+crashed; `lib clean` removes those (never a file that is recorded). It also says when
+`lib compact` would make the database file smaller: run it once on a library made
+before December 2026 (it rewrites the file in one transaction; see
+`docs/concepts/21-a-smaller-database.md`).
 
 Your real library lives in `~/LibraryData` (on Windows, `C:\Users\<you>\LibraryData`)
 unless you set `LIFELONG_HOME`. It is never committed.
@@ -309,7 +312,9 @@ are in [`docs/limits.md`](docs/limits.md).
    * the off-site copy (done): the backup folder encrypted with restic, with drills;
    * backup retention (done): 7 daily, 4 weekly, 12 monthly, one a year, local and
      off-site, only after a drill passes;
-   * a smaller database and a repeatable scale test;
+   * a smaller database and a repeatable scale test (done): meaning vectors in one byte
+     per number, passages that point into their page, 16 KB pages, `lib compact`, and
+     `scripts/scale_test.py` to measure size and speed the same way every time;
    * e-books (done): EPUB sections of whole paragraphs with chapter titles and printed
      pages; Kindle files (MOBI, AZW3) with chapter titles;
    * video and talk transcripts (done): SRT and WebVTT captions as timed parts, with
