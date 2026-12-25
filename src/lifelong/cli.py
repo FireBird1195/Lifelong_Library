@@ -17,6 +17,7 @@ from . import backup as backups
 from . import db as dbmod
 from . import evaluate as evals
 from . import fetch as fetching
+from . import figures as figs
 from . import ocr as ocrs
 from . import offsite as offsites
 from . import plan as plans
@@ -228,19 +229,76 @@ VoiceOption = Annotated[
 
 
 @app.command()
-def pin(edition: str, page: int, quote: str, voice: VoiceOption = None) -> None:
+def pin(
+    edition: str,
+    page: int,
+    quote: str,
+    voice: VoiceOption = None,
+    within: Annotated[
+        str | None, typer.Option("--in", help='Only in this table or figure: "Table 2"')
+    ] = None,
+) -> None:
     """Save a citation: an exact quote from one page of one edition."""
     if voice is not None and voice not in voices.VOICES:
         fail(f"unknown voice {voice!r}; use one of {', '.join(voices.VOICES)}")
     with open_library() as lib:
         try:
-            anchor_id = anchors.pin(lib.conn, edition, page, quote)
+            anchor_id = anchors.pin(lib.conn, edition, page, quote, within)
         except anchors.QuoteError as exc:
             fail(str(exc))
         if voice:
             voices.set_voice(lib.conn, anchor_id, voice)
         _warn_for_anchor(lib, anchor_id)
         typer.echo(anchor_id)
+
+
+FigurePage = Annotated[int | None, typer.Option(help="Its file page, if the label is not enough")]
+
+
+@app.command("pin-figure")
+def pin_figure(
+    edition: str,
+    what: Annotated[str | None, typer.Argument(help='Its label, such as "Table 2"')] = None,
+    page: FigurePage = None,
+    voice: VoiceOption = None,
+) -> None:
+    """Cite a whole table or figure (found by lib layout), not a quote from it."""
+    if voice is not None and voice not in voices.VOICES:
+        fail(f"unknown voice {voice!r}; use one of {', '.join(voices.VOICES)}")
+    with open_library() as lib:
+        try:
+            found = figs.find(lib.conn, edition, what, page)
+            anchor_id = anchors.pin_whole(lib.conn, found.block_id)
+        except (figs.FigureError, anchors.QuoteError) as exc:
+            fail(str(exc))
+        if voice:
+            voices.set_voice(lib.conn, anchor_id, voice)
+    typer.echo(anchor_id)
+
+
+@app.command()
+def figure(
+    target: Annotated[str, typer.Argument(help="An edition (ed_...) or a citation (anc_...)")],
+    what: Annotated[str | None, typer.Argument(help='Its label, such as "Figure 2"')] = None,
+    page: FigurePage = None,
+    out: Annotated[Path | None, typer.Option(help="Where to save the PNG")] = None,
+) -> None:
+    """Save a table or figure as a picture cut from its page, and print where it is."""
+    with open_library() as lib:
+        try:
+            if target.startswith("anc_"):
+                found_anchor = anchors.resolve(lib.conn, target)
+                if found_anchor.status != "ok":
+                    fail(f"{found_anchor.status}: {found_anchor.reason}")
+                found = figs.by_block(lib.conn, found_anchor.block_id)
+            else:
+                found = figs.find(lib.conn, target, what, page)
+            path = out or lib.home / "figures" / figs.file_name(found)
+            pdf = lib.blobs.path_for(found.blob_sha256)
+            figs.crop(pdf, found.file_page, found.region, path, found.caption)
+        except figs.FigureError as exc:
+            fail(str(exc))
+    typer.echo(f"{found.name}, file page {found.file_page}: {path}")
 
 
 @app.command()
@@ -319,8 +377,14 @@ def open_anchor(anchor: str) -> None:
         fail(f"{found.status}: {found.reason}")
     title = f"{found.work_title} ({when})" if when else found.work_title
     typer.echo(f"{title}, {found.edition_label or found.edition_id}, {found.location}")
-    before, quote, after = map(_one_line, (found.prefix, found.quote, found.suffix))
-    typer.echo(f"  ...{before} [{quote}] {after}...")
+    if found.whole:
+        typer.echo(f"  the whole {found.what}: {_one_line(found.quote)[:200]}")
+        typer.echo(f"  see it: lib figure {anchor}")
+    else:
+        before, quote, after = map(_one_line, (found.prefix, found.quote, found.suffix))
+        typer.echo(f"  ...{before} [{quote}] {after}...")
+    if found.cell:
+        typer.echo(f"  in {found.what}: row {found.cell[0]}, column {found.cell[1]}")
     if said:
         typer.echo(f"  voice: {said.describe()}")
     else:
@@ -465,8 +529,21 @@ def search(
             typer.echo(f"   in {hit.what}: row {row or '?'}, column {column or '?'}")
         if hit.next_page:
             typer.echo(f"   continues on {hit.next_location}: {hit.next_opening}")
+        for what, page in hit.mentions:
+            typer.echo(
+                f'   refers to {what} (file page {page}): lib figure {hit.edition_id} "{what}"'
+            )
+        if hit.block_kind in ("table", "figure"):
+            which = f'"{hit.what}"' if hit.what else f"--page {hit.file_page}"
+            typer.echo(
+                f"   see it: lib figure {hit.edition_id} {which};"
+                f" cite all of it: lib pin-figure {hit.edition_id} {which}"
+            )
         if hit.quote:
-            typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"')
+            inside = (
+                f' --in "{hit.what}"' if hit.block_kind in ("table", "figure") and hit.what else ""
+            )
+            typer.echo(f'   pin: lib pin {hit.edition_id} {hit.file_page} "{hit.quote}"{inside}')
 
 
 def _print_side_by_side(lib: Library, hits: list[searching.Hit]) -> None:

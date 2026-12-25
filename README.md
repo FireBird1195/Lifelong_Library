@@ -120,7 +120,9 @@ check it against the book (`docs/concepts/19-reading-scanned-pages.md`).
 Tables lose their columns when a PDF is read as text, so a number can land in the wrong
 year. `lib layout ed_...` (`uv sync --extra layout` once; about 2 GB) finds tables and
 captioned figures with Docling and makes each one citable on its own: a number shows its
-row and column, and "barley 2012" gets the value where they meet
+row and column, and "barley 2012" gets the value where they meet. `lib figure ed_...
+"Figure 1"` saves one as a picture cut from its page, `lib pin-figure` cites all of it,
+and a page that says "as Figure 1 shows" points you to it
 (`docs/concepts/20-tables-and-figures.md`).
 
 ### Search
@@ -255,6 +257,7 @@ src/lifelong/
   ocr.py         lib ocr: read picture-only PDF pages into a new rendition
   layout.py      lib layout: tables and figures as blocks, read with Docling
   regions.py     a table's text, its cells, and the value a question asks for
+  figures.py     lib figure: a table or figure cut from its page, with its caption
   plan.py        the study plan: snapshots, links to works, study events
   search.py      keyword search (FTS5 + BM25) with an exact-spelling check
   meaning.py     meaning search: local embeddings, stored once per text, fused by rank
@@ -322,9 +325,9 @@ are in [`docs/limits.md`](docs/limits.md).
    * web articles (done): the page kept as it was saved, the article read from it,
      a changed page saved again as a new edition;
    * scanned pages (done): OCR into a new rendition, marked in every result;
-   * tables and figures (first step done): citable blocks, values by row and column;
-     next, showing figures cropped and citing a region (G2, G3), and the passage that
-     mentions a figure (G4).
+   * tables and figures (done): citable blocks, values by row and column, shown as
+     pictures, cited whole, and found from the text that points to them (G2 to G5);
+     next, values read off charts, marked as approximate.
 3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
    questions, holdout MRR 0.51 to 0.78 (p = 0.001). Next: the model on a GPU, then the
    reranker again.

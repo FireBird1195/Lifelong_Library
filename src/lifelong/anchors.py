@@ -17,6 +17,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from . import db as dbmod
+from . import regions
 from .clock import utc_now
 from .ids import new_id
 from .parsers import describe_location, unit_name
@@ -45,6 +46,9 @@ class Resolution:
 
     block_kind: str = "page"
     what: str | None = None  # "Table 3" when the quote is in a table or figure
+    whole: bool = False  # the citation is the whole table or figure, not a quote in it
+    cell: tuple[str, str] | None = None  # (row, column) of a quoted value in a table
+    block_id: int | None = None
 
     @property
     def location(self) -> str:
@@ -93,8 +97,18 @@ def quote_pattern(quote: str) -> re.Pattern[str]:
     return re.compile(typed_pattern(quote))
 
 
-def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -> str:
-    """Save a citation to ``quote`` on ``file_page`` of ``edition_id``. Returns the anchor ID."""
+def pin(
+    conn: sqlite3.Connection,
+    edition_id: str,
+    file_page: int,
+    quote: str,
+    within: str | None = None,
+) -> str:
+    """Save a citation to ``quote`` on ``file_page`` of ``edition_id``. Returns the anchor ID.
+
+    ``within`` ("Table 2") looks for the quote only in that table or figure, so a value
+    cited from a table keeps its row and column, though the page's text has it too.
+    """
     if not quote.strip():
         raise QuoteError("the quote is empty")
     latest = conn.execute(
@@ -108,11 +122,22 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
     # The page itself first; then the tables and figures on it (see layout.py), whose text
     # keeps the rows and columns that the page's own text loses.
     blocks = conn.execute(
-        "SELECT id, text, kind FROM block WHERE rendition_id = ? AND file_page = ?"
+        "SELECT * FROM block WHERE rendition_id = ? AND file_page = ?"
         " ORDER BY kind IN ('table', 'figure'), seq",
         (latest["id"], file_page),
     ).fetchall()
     where = f"{unit_name(blocks[0]['kind'])} {file_page}"
+    if within:
+        wanted = within.lower().split()
+        blocks = [
+            b
+            for b in blocks
+            if b["detail"]
+            and (json.loads(b["detail"]).get("label") or "").lower().split() == wanted
+        ]
+        if not blocks:
+            raise QuoteError(f"there is no {within} on {where}")
+        where = f"{within} on {where}"
     pattern = quote_pattern(quote)
     for block in blocks:
         matches = list(pattern.finditer(block["text"]))
@@ -142,6 +167,27 @@ def pin(conn: sqlite3.Connection, edition_id: str, file_page: int, quote: str) -
                 text[end : end + CONTEXT_CHARS],
                 utc_now(),
             ),
+        )
+    return anchor_id
+
+
+def pin_whole(conn: sqlite3.Connection, block_id: int) -> str:
+    """Cite a whole table or figure (edge case G3). Returns the anchor ID.
+
+    It is an ordinary anchor whose quote is the block's entire text, so the database
+    checks it like any other and ``resolve`` verifies it on every open. Blocks never
+    change, so it opens the same table, with the same region on the page, after any
+    re-reading; a newer reading gets new blocks and leaves this one as it was.
+    """
+    row = conn.execute("SELECT kind, text FROM block WHERE id = ?", (block_id,)).fetchone()
+    if row is None or row["kind"] not in ("table", "figure"):
+        raise QuoteError("only a whole table or figure can be cited without a quote")
+    anchor_id = new_id("anchor")
+    with dbmod.Transaction(conn):
+        conn.execute(
+            "INSERT INTO anchor (id, block_id, start_cp, end_cp, quote, created_at)"
+            " VALUES (?, ?, 0, ?, ?, ?)",
+            (anchor_id, block_id, len(row["text"]), row["text"], utc_now()),
         )
     return anchor_id
 
@@ -186,7 +232,13 @@ def resolve(conn: sqlite3.Connection, anchor_id: str) -> Resolution:
         suffix=row["suffix"],
         is_current_edition=row["edition_id"] == row["active_edition_id"],
     )
+    found.block_id = row["block_id"]
     if text[start:end] != row["quote"]:
         found.status = "mismatch"
         found.reason = "stored quote no longer matches its block"
+        return found
+    found.whole = start == 0 and end == len(text) and row["block_kind"] in ("table", "figure")
+    if row["block_kind"] == "table" and row["detail"] and " | " not in row["quote"]:
+        place = regions.cell_at(json.loads(row["detail"]), text, start)
+        found.cell = place if place and all(place) else None  # one value, in a body cell
     return found
