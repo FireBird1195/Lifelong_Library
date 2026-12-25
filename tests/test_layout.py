@@ -339,3 +339,103 @@ def test_the_block_rebuild_keeps_every_block_citation_and_rule(tmp_path, monkeyp
         with pytest.raises(Exception, match="permanent"):
             new.conn.execute("DELETE FROM block WHERE id = ?", (after[0][0],))
         assert searching.search(new.conn, quote)[0].exact
+
+
+# ---- text that points to a figure, showing it, citing all of it (G2, G3, G4) -----------
+
+
+def test_mentions_are_read_from_ordinary_sentences():
+    text = "As Figure 1 shows, oats need water (see Table 2.1; Fig. 3). The table 4 rows down."
+    assert regions.mentioned(text) == ["Figure 1", "Table 2.1", "Figure 3"]
+
+
+def test_a_page_that_mentions_a_figure_brings_it_along(lib, laid_out):
+    hits = searching.search(lib.conn, "oats needed the most water")
+    page_one = next(h for h in hits if h.block_kind == "page" and h.file_page == 1)
+    assert page_one.mentions == [("Figure 1", 2)]  # the figure is on the next page
+
+
+def test_only_figures_the_edition_really_has_are_named(lib, laid_out):
+    hits = searching.search(lib.conn, "harvest of three crops")
+    assert all(what != "Table 9" for h in hits for what, _ in h.mentions)
+    assert all(not h.mentions for h in hits if h.block_kind == "table")
+
+
+def test_a_figure_is_cut_from_its_page(lib, laid_out, tmp_path):
+    pytest.importorskip("pypdfium2")
+    from PIL import Image
+
+    from lifelong import figures
+
+    receipt, _ = laid_out
+    found = figures.find(lib.conn, receipt.edition_id, "figure 1")  # any capitals
+    assert (found.kind, found.file_page) == ("figure", 2)
+    pdf = lib.blobs.path_for(found.blob_sha256)
+    bare = Image.open(figures.crop(pdf, 2, found.region, tmp_path / "bare.png")).size
+    box = found.region
+    assert bare == (
+        round((box["x1"] - box["x0"] + 2 * figures.PAD) * figures.SCALE),
+        round((box["y1"] - box["y0"] + 2 * figures.PAD) * figures.SCALE),
+    )
+    # With its caption, found in the page's own text just below the chart, it is taller.
+    found.region = {**box, "y1": 300.0}  # a region that stops short of the caption
+    shown = figures.crop(pdf, 2, found.region, tmp_path / "f.png", found.caption)
+    assert Image.open(shown).size[1] > (300.0 - box["y0"] + 2 * figures.PAD) * figures.SCALE
+
+
+def test_asking_for_a_figure_that_is_not_there_lists_what_is(lib, laid_out):
+    from lifelong import figures
+
+    receipt, _ = laid_out
+    with pytest.raises(figures.FigureError, match="Table 1 \\(page 1\\), Table 2"):
+        figures.find(lib.conn, receipt.edition_id, "Figure 7")
+    assert figures.find(lib.conn, receipt.edition_id, page=1).label == "Table 1"
+
+
+def test_a_whole_figure_can_be_cited_and_survives_a_new_reading(lib, laid_out, monkeypatch):
+    from lifelong import figures
+
+    receipt, _ = laid_out
+    found = figures.find(lib.conn, receipt.edition_id, "Figure 1")
+    anchor = anchors.pin_whole(lib.conn, found.block_id)
+    monkeypatch.setattr(layout, "engine_name", lambda: "docling (newer test double)")
+    layout.layout_edition(lib, receipt.edition_id)  # read again: new blocks
+    opened = anchors.resolve(lib.conn, anchor)
+    assert opened.status == "ok" and opened.whole and opened.what == "Figure 1"
+    assert figures.by_block(lib.conn, opened.block_id).region == found.region  # same place
+    with pytest.raises(anchors.QuoteError):
+        anchors.pin_whole(lib.conn, lib.conn.execute("SELECT min(id) FROM block").fetchone()[0])
+
+
+def test_a_cited_value_is_named_by_its_row_and_column(lib, laid_out):
+    receipt, _ = laid_out
+    on_page = anchors.pin(lib.conn, receipt.edition_id, 1, "8,825")
+    assert anchors.resolve(lib.conn, on_page).cell is None  # the page's text has no columns
+    anchor = anchors.pin(lib.conn, receipt.edition_id, 1, "8,825", within="table 1")
+    assert anchors.resolve(lib.conn, anchor).cell == ("Rye", "2012")
+    with pytest.raises(anchors.QuoteError, match="no Table 2 on file page 1"):
+        anchors.pin(lib.conn, receipt.edition_id, 1, "8,825", within="Table 2")
+    row = anchors.pin(lib.conn, receipt.edition_id, 2, "Merrow | 64 | 131")
+    assert anchors.resolve(lib.conn, row).cell is None  # a whole row is not one cell
+
+
+def test_the_figure_commands(tmp_path, monkeypatch, fake_docling):
+    pytest.importorskip("pypdfium2")
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    runner = CliRunner()
+    added = runner.invoke(app, ["add", str(PDF)])
+    edition = next(w for w in added.output.split() if w.startswith("ed_")).rstrip(",")
+    assert runner.invoke(app, ["layout", edition]).exit_code == 0
+    out = runner.invoke(app, ["search", "oats needed the most water"]).output
+    assert f'refers to Figure 1 (file page 2): lib figure {edition} "Figure 1"' in out
+    value = runner.invoke(app, ["search", "8,825"]).output
+    assert f'lib pin {edition} 1 "Rye | 4,204 | 8,825 | 9,961" --in "Table 1"' in value
+    shown = runner.invoke(app, ["figure", edition, "Table 1"])
+    assert shown.exit_code == 0 and shown.output.strip().endswith(".png")
+    assert Path(shown.output.strip().split(": ")[-1]).is_file()
+    pinned = runner.invoke(app, ["pin-figure", edition, "Figure 1"]).output.strip()
+    opened = runner.invoke(app, ["open", pinned]).output
+    assert "the whole Figure 1" in opened and f"lib figure {pinned}" in opened
+    assert runner.invoke(app, ["figure", pinned]).exit_code == 0
+    missing = runner.invoke(app, ["figure", edition, "Figure 9"])
+    assert missing.exit_code == 1 and "Known here" in missing.output

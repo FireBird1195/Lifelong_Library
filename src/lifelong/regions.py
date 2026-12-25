@@ -5,16 +5,29 @@ Kept apart from ``layout.py`` (which needs Docling) so search can use it everywh
 
 import re
 
-LABEL = re.compile(r"^\s*(Table|Figure|Fig\.|Chart|Exhibit|Graph)\s*([0-9]+(?:[.\-][0-9]+)*)", re.I)
+_KIND = r"(Table|Figure|Fig\.|Chart|Exhibit|Graph)"
+_NUMBER = r"([0-9]+(?:[.\-][0-9]+)*)"
+LABEL = re.compile(rf"^\s*{_KIND}\s*{_NUMBER}", re.I)
+# "As Figure 3 shows", "(see Table 2.1)": a sentence pointing at a table or figure (G4).
+# A capital letter only, so "the table 3 rows down" or "figure 2 out" is not a mention.
+MENTION = re.compile(rf"\b(Table|Figure|Fig\.|Chart|Exhibit|Graph)\s+{_NUMBER}\b(?![.\-][0-9])")
+
+
+def _label(word: str, number: str) -> str:
+    word = "Figure" if word.lower() == "fig." else word.capitalize()
+    return f"{word} {number}"
 
 
 def label_of(caption: str) -> str | None:
     """'Table 3. Harvest by year' -> 'Table 3'; no label if the caption has none."""
     found = LABEL.match(caption or "")
-    if not found:
-        return None
-    word = "Figure" if found.group(1).lower() == "fig." else found.group(1).capitalize()
-    return f"{word} {found.group(2)}"
+    return _label(found.group(1), found.group(2)) if found else None
+
+
+def mentioned(text: str) -> list[str]:
+    """The tables and figures a text points to, in order, each once: ['Figure 1', ...]."""
+    labels = [_label(m.group(1), m.group(2)) for m in MENTION.finditer(text or "")]
+    return list(dict.fromkeys(labels))
 
 
 def cell(text: str) -> str:

@@ -20,7 +20,7 @@ import hashlib
 import json
 import re
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import anchors, catalogue, quality, regions
 from . import db as dbmod
@@ -79,6 +79,9 @@ class Hit:
     what: str | None = None  # "Table 3" or "Figure 2" when the hit is a table or figure
     cell: tuple[str, str] | None = None  # (row, column) headers of a matched table value
     value: str | None = None  # the value where the row and column your query names meet
+    # Tables and figures this page points to ("as Figure 3 shows"), with the page each is
+    # on, so a figure on the next page comes with the text that explains it (G4).
+    mentions: list[tuple[str, int | None]] = field(default_factory=list)
 
     @property
     def location(self) -> str:
@@ -480,6 +483,7 @@ def search(
             known[hit.edition_id] = catalogue.dates(conn, hit.work_id, hit.edition_id)
         hit.dates = known[hit.edition_id]
         _add_next_page(conn, hit)
+        _add_mentions(conn, hit)
     for i, hit in enumerate(hits[:limit], start=1):
         hit.rank = i
     return hits[:limit]
@@ -610,6 +614,34 @@ def _describe_region(hit: Hit, row: sqlite3.Row, match_at: int | None, words: li
         hit.cell = regions.cell_at(detail, row["block_text"], match_at)
     if hit.cell is None and (found := regions.lookup(detail, words)):
         hit.cell, hit.value = found[:2], found[2]
+
+
+MAX_MENTIONS = 3
+
+
+def _add_mentions(conn: sqlite3.Connection, hit: Hit) -> None:
+    """Name the tables and figures on other pages that this page points to (and that the
+    edition really has): "as Figure 3 shows" on page 40, with Figure 3 on page 41."""
+    if hit.block_kind in ("table", "figure"):
+        return
+    page = conn.execute(
+        "SELECT rendition_id, text FROM block WHERE id = ?", (hit.block_id,)
+    ).fetchone()
+    labels = regions.mentioned(page["text"])
+    if not labels:
+        return
+    where: dict[str, int | None] = {}
+    for row in conn.execute(
+        "SELECT file_page, detail FROM block WHERE rendition_id = ?"
+        " AND kind IN ('table', 'figure') AND detail IS NOT NULL ORDER BY seq",
+        (page["rendition_id"],),
+    ):
+        where.setdefault(json.loads(row["detail"]).get("label"), row["file_page"])
+    hit.mentions = [
+        (label, where[label])
+        for label in labels
+        if label in where and where[label] != hit.file_page  # its own caption is not a pointer
+    ][:MAX_MENTIONS]
 
 
 def _add_next_page(conn: sqlite3.Connection, hit: Hit) -> None:
