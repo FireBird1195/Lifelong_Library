@@ -6,6 +6,7 @@ mean the same thing to it. That is enough to test the plumbing; the real model i
 at the end, only when its files are present.
 """
 
+import base64
 import hashlib
 import io
 import os
@@ -28,10 +29,17 @@ SAME_MEANING = {"cash": "money", "wealth": "money", "rich": "money", "dosh": "mo
 class FakeEmbedder:
     """One direction per word; synonyms share a direction. Unit vectors, float32."""
 
+    device = "cpu"
+
     def __init__(self, name: str = "fake-words@1"):
         self.name = name
         self.queries: list[str] = []
         self.embedded: list[str] = []
+        self.checked = 0
+
+    def check(self) -> float:
+        self.checked += 1
+        return 1.0
 
     def _vector(self, text: str) -> bytes:
         v = np.zeros(meaning.DIMS, dtype=np.float32)
@@ -160,7 +168,7 @@ def test_a_benchmark_run_records_which_model_it_used(lib, add_pages):
 def test_cli_uses_meaning_when_indexed_and_not_when_told_not_to(tmp_path, monkeypatch, add_pages):
     monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
     fake = FakeEmbedder(meaning.DEFAULT_MODEL.name)
-    monkeypatch.setattr(meaning, "Embedder", lambda folder, spec=None: fake)
+    monkeypatch.setattr(meaning, "Embedder", lambda folder, spec=None, device="auto": fake)
     runner = CliRunner()
     runner.invoke(app, ["init"])
     with Library(tmp_path / "home") as lib:
@@ -168,6 +176,7 @@ def test_cli_uses_meaning_when_indexed_and_not_when_told_not_to(tmp_path, monkey
 
     indexed = runner.invoke(app, ["meaning", "index"])
     assert indexed.exit_code == 0, indexed.output
+    assert fake.checked == 1  # the reference vector is checked before anything is written
 
     found = runner.invoke(app, ["search", "cash"])
     assert found.exit_code == 0, found.output
@@ -202,6 +211,7 @@ REAL = os.environ.get("LIFELONG_MEANING_MODEL")
 @pytest.mark.skipif(not REAL, reason="set LIFELONG_MEANING_MODEL to the model folder to run")
 def test_the_real_model_finds_a_paraphrase(lib, add_pages):
     embedder = meaning.Embedder(Path(REAL))
+    assert embedder.check() > 0.9999  # this machine reproduces the reference vector
     add_pages(
         lib,
         "real",
@@ -342,3 +352,72 @@ def test_the_default_model_is_full_precision():
     spec = meaning.DEFAULT_MODEL
     assert spec.onnx in spec.files and "int8" not in spec.name
     assert spec.name != meaning.QWEN3_INT8.name  # so old vectors are never mixed with new
+
+
+# ---- the same vectors on every computer -----------------------------------------------------
+
+
+class _Session:
+    """Stands in for an ONNX Runtime session: returns a chosen vector as the last state."""
+
+    def __init__(self, vector):
+        self.vector = vector
+
+    def run(self, outputs, feed):
+        rows, length = feed["input_ids"].shape
+        out = np.zeros((rows, length, meaning.DIMS), dtype=np.float32)
+        out[:, -1] = self.vector
+        return [out]
+
+
+def _embedder_returning(vector):
+    embedder = object.__new__(meaning.Embedder)
+    embedder.spec, embedder._np, embedder.device = meaning.QWEN3_FULL, np, "cpu"
+    embedder._past = []
+    embedder._eos = 0
+    embedder._tokenizer = type(
+        "T", (), {"encode": lambda self, t, add_special_tokens: type("E", (), {"ids": [1, 2, 3]})()}
+    )()
+    embedder._session = _Session(vector)
+    return embedder
+
+
+def _reference():
+    raw = np.frombuffer(base64.b64decode(meaning.QWEN3_FULL.check), dtype=np.int8)
+    return raw.astype(np.float32) / np.linalg.norm(raw)
+
+
+def test_a_machine_that_reproduces_the_reference_vector_passes_the_check():
+    assert _embedder_returning(_reference()).check() > 0.9999
+
+
+def test_a_machine_whose_vectors_differ_is_stopped_before_it_embeds_anything():
+    rng = np.random.default_rng(1)
+    off = _reference() + rng.normal(0, 0.02, meaning.DIMS).astype(np.float32)  # cosine about 0.85
+    with pytest.raises(meaning.MeaningUnavailable, match="different vectors"):
+        _embedder_returning(off).check()
+
+
+def test_the_8bit_model_has_no_reference_because_it_differs_by_processor():
+    assert meaning.QWEN3_INT8.check == "" and meaning.QWEN3_FULL.check
+
+
+def test_padding_several_texts_together_gives_each_its_own_last_token(monkeypatch):
+    embedder = _embedder_returning(_reference())
+    lengths = {"short": [5], "a much longer text": [5, 6, 7, 8]}
+    embedder._tokenizer = type(
+        "T",
+        (),
+        {"encode": lambda self, t, add_special_tokens: type("E", (), {"ids": lengths[t]})()},
+    )()
+    seen = {}
+
+    def run(outputs, feed):
+        seen.update(feed)
+        return _Session(_reference()).run(outputs, feed)
+
+    embedder._session.run = run
+    embedder._batch(["short", "a much longer text"])
+    assert seen["input_ids"].tolist() == [[0, 0, 0, 5, 0], [5, 6, 7, 8, 0]]
+    assert seen["attention_mask"].tolist() == [[0, 0, 0, 1, 1], [1, 1, 1, 1, 1]]
+    assert seen["position_ids"].tolist() == [[0, 0, 0, 0, 1], [0, 1, 2, 3, 4]]

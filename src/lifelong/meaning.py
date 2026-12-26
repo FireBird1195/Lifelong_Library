@@ -31,6 +31,7 @@ How results are combined is in ``search.py`` (reciprocal rank fusion); whether i
 is decided by the benchmark, not by this docstring (``docs/concepts/15-meaning-search.md``).
 """
 
+import base64
 import hashlib
 import shutil
 import sqlite3
@@ -57,6 +58,7 @@ class ModelSpec:
     files: dict  # path in the repo -> SHA-256
     onnx: str  # the file ONNX Runtime opens; its weights may sit in a file beside it
     download_bytes: int  # all files together, for the free-space check
+    check: str = ""  # CHECK_TEXT's vector from a reference machine, 1-byte numbers, base64
 
 
 QWEN3_INT8 = ModelSpec(
@@ -76,6 +78,30 @@ QWEN3_INT8 = ModelSpec(
     onnx="onnx/model_int8.onnx",
     download_bytes=625_000_000,
 )
+# A sentence embedded once on the reference machine (ONNX Runtime 1.32, Intel CPU). Any
+# computer, CPU or GPU, must reproduce its vector before it writes vectors under this
+# model's name, so a library never mixes vectors that mean slightly different things.
+CHECK_TEXT = "Keep spending below what you earn, and invest the difference every month."
+CHECK_MIN = 0.999  # cosine; full precision on another machine measured above 0.9999
+FULL_CHECK = (
+    "rPL3/VLEJgriLeVNQfjM++24DQqn0Lka4uD1PgeCuAzMBsvz0Occ7tzREykIEx3rQTHl1uwAFdTa7hXJshnE"
+    "DQJRHFCv7/EjCwPvIQyz9/X2A/MdIyU32MQb4jPdFeDXALDqBewZ9uC/Eq32KCLRJtg/3+v43cnL6CoT+AP/"
+    "reMf8tkPAt8T6xoNCQkH7ujjLBf5DgtK8wgs5xcyAggrAxP5ENH0D9T/mukJFRcHAdrEDQH/EeML7PbdFxvp"
+    "/R//Ke0RyfvtEdTXATIV9dJa9uLHAx4EPfMR7jETFzkV8ADz4gPsBRUC383sTuENAyrFIeoLCtPt7wHXYzOp"
+    "0vwFD/T/7hUb7P876AX3TvvdJgUfEAfg8zsKWAjs/jANHOMi1vo1468C4yL4cwoYABHkFvEKy+X4t3EV+yPq"
+    "Ce0w2Bn0EfTP6Q4P+QIaDAgI+/QrCvBH+NggF83qvagk7gv88v32FdnN+NkOF9Ml7M0z7fYxBZrlrEJiHO3H"
+    "+zg95/Y1EMkUxuf2Cc0XtSIyyVbo9AC4tezx+A7y3usqAcLM3cgR5gU5LUDV/P2+9Lryfz5AyiP37yHMFhAJ"
+    "Ev8sD/4IABInEM4kCPX50/gd5dLwU+AAG+nz/Qf3JEEF+hH6/+TuyAPhvDQLOvrQCxcX/eUx3vvqtvTz2d3y"
+    "9jP91PYP6ODT6ha17gn9RykXFfgCQeUOTCcn5jXVHiQZwx4YHdjGpQ4XzQf4KvPRL9fNLUoKH+f2LCgM9xf3"
+    "Dgj/E9Tn3QrHNQof8vnU6PLp8BLtCBzw2doYMBjcBSck7hk5+Q4mzu7T4fP97Q/jAeP53cvZwQfpFxAZ+fPw"
+    "s/PRL/HkDN3l7gwL/PAUKxAqI/0xDAQEOfoJDfnVB8QD67fXAh0h6RS+4u4EH+f/8AnEIO3tEez78yvztwIv"
+    "/BDf8Qon2tX+ABUZK87i1boUO9QSAh0B5RznRPU4HvgKLcJY5hXfMQIj6WgsGxkZENf2JAUNzAwNJ+E1KPfz"
+    "8gEHVf/3AvMU8BHZJC3zCfb4FQxAH87Z8scgAP0n8Bn6VSTr6xnz+8wm7u4NC/r+DfvoFxT7DxrOC+j4JCYH"
+    "BQgMAwQxzP/9AhIuBhrUGQIB+A839CDe+fQQRjQXFvviw+rHKBMB6+X51+HY5BgNAvD48vgRL9P67t1JKdQh"
+    "6dGiDBcF9NjOAy/yq9Dl3yq+Hicg6P/rLPXgH85ICfEP3BgKM/QBCiz89Oz05LYq6f8MAfbqI+nT6hH+FRT0"
+    "/BLcSf3n7yUXHr3U4P777Aw7FAvaDw0P6+T56DAQCRIV6g4V2xQPV+T17eLUZBz1B/MiAvz0+BX5/Sg139c8"
+    "JQP68+oU3Qj19v8S5+fs2g=="
+)
 # Full precision: the same weights as the model's own release, so its vectors do not
 # depend on the processor. The graph file is small; the weights are in model.onnx_data.
 QWEN3_FULL = ModelSpec(
@@ -93,6 +119,7 @@ QWEN3_FULL = ModelSpec(
     },
     onnx="onnx/model.onnx",
     download_bytes=2_412_000_000,
+    check=FULL_CHECK,
 )
 DEFAULT_MODEL = QWEN3_FULL
 SPACE_MARGIN = 200_000_000  # left free after a download, for the index that follows
@@ -177,10 +204,29 @@ def download(home: Path, spec: ModelSpec = DEFAULT_MODEL, *, progress=print) -> 
     return folder
 
 
-class Embedder:
-    """Turns text into unit-length vectors with an ONNX embedding model."""
+def gpu_support() -> str:
+    """Whether indexing can use an NVIDIA GPU, in words."""
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        return "not installed (meaning search is not installed either)"
+    if "CUDAExecutionProvider" in ort.get_available_providers():
+        return "installed; lib meaning index uses it when the GPU loads"
+    return "not installed; with an NVIDIA GPU: uv sync --extra gpu (instead of --extra meaning)"
 
-    def __init__(self, folder: Path, spec: ModelSpec = DEFAULT_MODEL):
+
+class Embedder:
+    """Turns text into unit-length vectors with an ONNX embedding model.
+
+    ``device`` is "cpu", "gpu" or "auto". "auto" uses an NVIDIA GPU when ONNX Runtime's
+    GPU build is installed (``uv sync --extra gpu``) and can load it, else the CPU. On a GPU
+    passages are embedded several at a time; on a CPU that measured no faster, so one at a
+    time. Either way the vectors are the same (``check``).
+    """
+
+    GPU_BATCH = 8  # fastest on an RTX 4050 laptop: 138 passages a second (16: 132, 32: 117)
+
+    def __init__(self, folder: Path, spec: ModelSpec = DEFAULT_MODEL, device: str = "auto"):
         try:
             import numpy as np
             import onnxruntime as ort
@@ -191,36 +237,80 @@ class Embedder:
             ) from exc
         if missing_files(folder, spec):
             raise MeaningUnavailable("the meaning model is not downloaded: lib meaning setup")
-        self.name, self._np = spec.name, np
+        self.name, self.spec, self._np = spec.name, spec, np
         self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._eos = self._tokenizer.token_to_id("<|endoftext|>")
         options = ort.SessionOptions()
         options.log_severity_level = 3
-        self._session = ort.InferenceSession(
-            str(folder / spec.onnx), options, providers=["CPUExecutionProvider"]
-        )
+        gpu_built = "CUDAExecutionProvider" in ort.get_available_providers()
+        if device == "gpu" and not gpu_built:
+            raise MeaningUnavailable("no GPU support installed: uv sync --extra gpu")
+        providers = ["CPUExecutionProvider"]
+        if device != "cpu" and gpu_built:
+            if hasattr(ort, "preload_dlls"):
+                ort.preload_dlls()  # the CUDA libraries that came with the gpu extra
+            providers.insert(0, "CUDAExecutionProvider")
+        self._session = ort.InferenceSession(str(folder / spec.onnx), options, providers=providers)
+        self.device = "gpu" if "CUDAExecutionProvider" in self._session.get_providers() else "cpu"
+        if device == "gpu" and self.device != "gpu":
+            raise MeaningUnavailable("the GPU could not be used; check its driver (nvidia-smi)")
         self._past = [i.name for i in self._session.get_inputs() if i.name.startswith("past")]
 
-    def _one(self, text: str):
+    def _batch(self, texts: list[str]):
+        """Vectors for several texts at once, padded on the left so each ends at the last
+        position, where the model writes its summary of the text."""
         np = self._np
-        ids = self._tokenizer.encode(text, add_special_tokens=False).ids[: MAX_TOKENS - 1]
-        ids.append(self._eos)  # the model reads its summary of the text from the last token
-        n = len(ids)
+        ids = []
+        for text in texts:
+            tokens = self._tokenizer.encode(text, add_special_tokens=False).ids[: MAX_TOKENS - 1]
+            ids.append([*tokens, self._eos])
+        n = max(len(x) for x in ids)
+        shape = (len(ids), n)
         feed = {
-            "input_ids": np.array([ids], dtype=np.int64),
-            "attention_mask": np.ones((1, n), dtype=np.int64),
-            "position_ids": np.arange(n, dtype=np.int64)[None],
+            "input_ids": np.zeros(shape, dtype=np.int64),
+            "attention_mask": np.zeros(shape, dtype=np.int64),
+            "position_ids": np.zeros(shape, dtype=np.int64),
         }
+        for row, tokens in enumerate(ids):
+            start = n - len(tokens)
+            feed["input_ids"][row, start:] = tokens
+            feed["attention_mask"][row, start:] = 1
+            feed["position_ids"][row, start:] = np.arange(len(tokens))
         for name in self._past:  # an empty cache: the model sees the whole text at once
-            feed[name] = np.zeros((1, 8, 0, 128), dtype=np.float32)
-        last = self._session.run(["last_hidden_state"], feed)[0][0, -1].astype(np.float32)
-        return last / np.linalg.norm(last)
+            feed[name] = np.zeros((len(ids), 8, 0, 128), dtype=np.float32)
+        last = self._session.run(["last_hidden_state"], feed)[0][:, -1].astype(np.float32)
+        return last / np.linalg.norm(last, axis=1, keepdims=True)
 
     def passages(self, texts: list[str]) -> list[bytes]:
-        return [self._one(t).tobytes() for t in texts]
+        size = self.GPU_BATCH if self.device == "gpu" else 1
+        out: list[bytes] = []
+        for i in range(0, len(texts), size):
+            out.extend(v.tobytes() for v in self._batch(texts[i : i + size]))
+        return out
 
     def query(self, text: str) -> bytes:
-        return self._one(QUERY_PREFIX + text).tobytes()
+        return self._batch([QUERY_PREFIX + text])[0].tobytes()
+
+    def check(self) -> float:
+        """Embed CHECK_TEXT and compare it with the reference machine's vector.
+
+        Returns the cosine; raises MeaningUnavailable below CHECK_MIN, since this machine's
+        vectors would not match the ones already stored under this model's name.
+        """
+        if not self.spec.check:
+            return 1.0
+        np = self._np
+        reference = np.frombuffer(base64.b64decode(self.spec.check), dtype=np.int8)
+        reference = reference.astype(np.float32) / np.linalg.norm(reference)
+        mine = np.frombuffer(self.passages([CHECK_TEXT])[0], dtype=np.float32)
+        cosine = float(reference @ mine)
+        if cosine < CHECK_MIN:
+            raise MeaningUnavailable(
+                f"the meaning model gives different vectors on this {self.device} "
+                f"(check {cosine:.4f}, needs {CHECK_MIN}); nothing was embedded. "
+                "Try --device cpu, or report it"
+            )
+        return cosine
 
 
 # ---- the vector index -------------------------------------------------------------------

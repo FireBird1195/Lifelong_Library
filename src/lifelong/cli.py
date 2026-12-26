@@ -7,6 +7,7 @@ Every command prints IDs you can paste into the next command.
 import os
 import shutil
 import sqlite3
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -604,7 +605,8 @@ def _embedder(lib: Library, wanted: bool | None):
     if wanted is False:
         return None
     try:
-        embedder = meaning.Embedder(meaning.model_dir(lib.home))
+        # One question is quick on the CPU; starting a GPU would take longer than that.
+        embedder = meaning.Embedder(meaning.model_dir(lib.home), device="cpu")
         if meaning.coverage(lib.conn, embedder.name)[0] == 0:
             raise meaning.MeaningUnavailable(
                 "nothing is indexed for meaning yet: lib meaning index"
@@ -626,9 +628,10 @@ def meaning_setup() -> None:
     with open_library() as lib:
         try:
             folder = meaning.download(lib.home, progress=typer.echo)
-            meaning.Embedder(folder)
+            cosine = meaning.Embedder(folder, device="cpu").check()
         except meaning.MeaningUnavailable as exc:
             fail(str(exc))
+        typer.echo(f"checked: this computer reproduces the reference vector ({cosine:.5f})")
         old = meaning.model_dir(lib.home, meaning.QWEN3_INT8)
     typer.echo(f"ready: {folder}")
     if old.is_dir():
@@ -636,17 +639,36 @@ def meaning_setup() -> None:
     typer.echo("next: lib meaning index (it embeds every passage again with this model)")
 
 
+DeviceOption = Annotated[
+    str,
+    typer.Option(
+        "--device",
+        help="auto (an NVIDIA GPU if the gpu extra is installed, else the CPU), cpu or gpu",
+    ),
+]
+
+
 @meaning_app.command("index")
-def meaning_index() -> None:
-    """Embed every passage that has no vector yet. Safe to stop and run again."""
+def meaning_index(device: DeviceOption = "auto") -> None:
+    """Embed every passage that has no vector yet. Safe to stop and run again.
+
+    Before writing anything it checks that this computer reproduces the model's reference
+    vector, so vectors made here match the ones made on any other computer.
+    """
+    if device not in ("auto", "cpu", "gpu"):
+        fail("--device is auto, cpu or gpu")
     with open_library() as lib:
         try:
-            embedder = meaning.Embedder(meaning.model_dir(lib.home))
+            embedder = meaning.Embedder(meaning.model_dir(lib.home), device=device)
+            cosine = embedder.check()
         except meaning.MeaningUnavailable as exc:
             fail(str(exc))
+        typer.echo(f"embedding on the {embedder.device} (check {cosine:.5f})", err=True)
+        started = time.monotonic()
 
         def report(done: int, total: int) -> None:
-            typer.echo(f"  {done} of {total} passages", err=True)
+            rate = done / max(time.monotonic() - started, 1e-9)
+            typer.echo(f"  {done} of {total} passages ({rate:.1f} a second)", err=True)
 
         added = meaning.index(lib.conn, embedder, progress=report)
         removed = meaning.forget_unused(lib.conn)
@@ -668,6 +690,7 @@ def meaning_status() -> None:
     typer.echo(
         f"indexed: {done} of {total} passages" + ("" if done == total else " (lib meaning index)")
     )
+    typer.echo(f"GPU: {meaning.gpu_support()}")
 
 
 # ---- the journal ----------------------------------------------------------------------

@@ -166,6 +166,18 @@ uv run lib search "how do I stop overspending"   # now finds pages in other word
 uv run lib search "overspending" --no-meaning    # keywords only, for this search
 ```
 
+With an NVIDIA GPU, indexing is many times faster. Install the GPU build instead of the
+plain one (about 2 GB more, for the CUDA libraries); search itself stays on the CPU:
+
+```powershell
+uv sync --extra gpu                         # instead of --extra meaning
+uv run lib meaning index                    # uses the GPU when it loads; --device cpu to not
+```
+
+Before writing any vector, `lib meaning index` checks that this computer, CPU or GPU,
+reproduces the model's reference vector, and stops if it does not. That is what keeps a
+library's vectors meaning the same thing on every computer it moves to.
+
 Your exact words still come first. A page found only by meaning is labelled "similar
 meaning (0.62), none of your words". See `docs/concepts/15-meaning-search.md` for what the
 benchmark says, and what was tried and not kept.
