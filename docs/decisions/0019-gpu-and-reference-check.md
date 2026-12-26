@@ -44,6 +44,10 @@ Runtime's GPU build runs the very file the CPU runs.
   8-bit model has no reference: its vectors change with the processor, so there is no
   single right answer to compare with.
 
+Run end to end on the laptop, `lib meaning index` chose the GPU by itself, passed the check
+(0.99997 on the GPU and on the CPU), and embedded at 131.7 passages a second. The benchmark
+scores stayed at 0.805 (dev) and 0.821 (holdout).
+
 ## Consequences
 
 * With a GPU, a 300-page book (about 1,500 passages) indexes in about 11 seconds instead
