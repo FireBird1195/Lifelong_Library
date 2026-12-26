@@ -13,7 +13,7 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, meaning, quality, retention, views, voices
+from . import anchors, catalogue, journal, meaning, models, quality, retention, views, voices
 from . import backup as backups
 from . import db as dbmod
 from . import evaluate as evals
@@ -691,6 +691,122 @@ def meaning_status() -> None:
         f"indexed: {done} of {total} passages" + ("" if done == total else " (lib meaning index)")
     )
     typer.echo(f"GPU: {meaning.gpu_support()}")
+
+
+# ---- language models (decision 0010) ---------------------------------------------------
+
+model_app = typer.Typer(
+    no_args_is_help=True,
+    help="Which language model writes answers: Ollama on this machine, or a cloud model.",
+)
+app.add_typer(model_app, name="model")
+BaseUrl = Annotated[
+    str | None,
+    typer.Option(help="For ollama on another computer, or an OpenAI-compatible service"),
+]
+
+
+def _choice_or_fail(provider: str, model: str, base_url: str | None) -> models.Choice:
+    try:
+        return models.Choice(provider, model, base_url)
+    except ValueError as exc:
+        fail(str(exc))
+
+
+@model_app.command("use")
+def model_use(provider: str, model: str, base_url: BaseUrl = None) -> None:
+    """Choose the model that writes answers, e.g.  lib model use ollama qwen3:8b"""
+    choice = _choice_or_fail(provider, model, base_url)
+    with open_library() as lib:
+        models.choose(lib.conn, choice)
+    where = models.destination(choice)
+    typer.echo(f"answers now come from {choice.label}")
+    if where == "cloud_model":
+        typer.echo(
+            "  this is a cloud model: it only reads records you mark cloud_permitted;"
+            " everything else stays on this machine"
+        )
+    if provider in models.keys.NEEDS_KEY:
+        _, source = models.keys.find(provider, base_url)
+        if source == "none" and where == "cloud_model":
+            typer.echo(
+                f"  next: lib model key {provider}"
+                + (f" --base-url {base_url}" if base_url else "")
+            )
+
+
+@model_app.command("key")
+def model_key(provider: str, base_url: BaseUrl = None, forget: bool = False) -> None:
+    """Save a provider's API key in this computer's credential store (typed, not shown)."""
+    if provider not in models.keys.NEEDS_KEY:
+        fail(f"{provider} needs no key; providers with keys: {', '.join(models.keys.NEEDS_KEY)}")
+    if provider == "openai_compatible" and not base_url:
+        fail("a compatible service's key is saved per address: add --base-url")
+    try:
+        if forget:
+            gone = models.keys.forget(provider, base_url)
+            typer.echo("key removed" if gone else "no saved key to remove")
+            return
+        key = typer.prompt(f"API key for {provider}", hide_input=True).strip()
+        if not key:
+            fail("no key typed; nothing saved")
+        models.keys.save(provider, key, base_url)
+    except models.keys.KeyStoreMissing as exc:
+        fail(str(exc))
+    typer.echo(f"saved in the credential store as {models.keys.account(provider, base_url)!r}")
+
+
+@model_app.command("status")
+def model_status() -> None:
+    """The model in use, where your text would go, and where its key comes from."""
+    with open_library() as lib:
+        choice = models.current(lib.conn)
+        past = models.history(lib.conn)
+    if choice is None:
+        typer.echo("model: none chosen yet. On this machine:  lib model use ollama qwen3:8b")
+        return
+    where = models.destination(choice).replace("_", " ")
+    typer.echo(f"model: {choice.label}")
+    typer.echo(f"sends to: a {where}")
+    if choice.provider in models.keys.NEEDS_KEY:
+        _, source = models.keys.find(choice.provider, choice.base_url)
+        if source == "none" and choice.provider == "anthropic":
+            source = "none (an  ant auth login  sign-in also works)"
+        typer.echo(f"key: {source}")
+    if len(past) > 1:
+        typer.echo(f"earlier choices: {len(past) - 1} (the latest wins)")
+
+
+@model_app.command("test")
+def model_test(
+    provider: Annotated[str | None, typer.Option(help="Try this provider instead")] = None,
+    model: Annotated[str | None, typer.Option(help="Try this model instead")] = None,
+    base_url: BaseUrl = None,
+) -> None:
+    """Send one short sentence with nothing from your library, to check the connection."""
+    with open_library() as lib:
+        choice = models.current(lib.conn)
+        if provider or model:
+            if not (provider and model):
+                fail("give both --provider and --model")
+            choice = _choice_or_fail(provider, model, base_url)
+        if choice is None:
+            fail("no model chosen yet:  lib model use ollama qwen3:8b")
+        request = models.Request(
+            system="Reply in one short sentence.",
+            prompt="Say hello and name the model you are.",
+            max_tokens=200,
+        )
+        started = time.monotonic()
+        try:
+            reply = models.complete(lib.conn, request, choice)
+        except models.ModelError as exc:
+            fail(str(exc))
+    seconds = time.monotonic() - started
+    typer.echo(f"{reply.provider} {reply.model} answered in {seconds:.1f} s:")
+    typer.echo(f"  {reply.text}")
+    if reply.note:
+        typer.echo(f"  note: {reply.note}")
 
 
 # ---- the journal ----------------------------------------------------------------------

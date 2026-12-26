@@ -27,3 +27,4 @@ answer them before opening the answers.
 | 19 | [Reading scanned pages (OCR)](19-reading-scanned-pages.md) | `ocr.py`, `quality.py` |
 | 20 | [Tables and figures](20-tables-and-figures.md) | `layout.py`, `regions.py`, `migrations/0010_tables_and_figures.sql` |
 | 21 | [A smaller database](21-a-smaller-database.md) | `meaning.py`, `db.py`, `migrations/0011_smaller_index.sql`, `scripts/scale_test.py` |
+| 22 | [Choosing a model](22-choosing-a-model.md) | `models/`, `migrations/0012_model_choice.sql` |
