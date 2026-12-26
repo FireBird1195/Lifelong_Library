@@ -368,7 +368,8 @@ are in [`docs/limits.md`](docs/limits.md).
    reference vector before anything is written; the reranker was tried again on a GPU and
    still did not help. With an NVIDIA GPU, indexing runs 25 times faster
    (`docs/decisions/0019-gpu-and-reference-check.md`).
-4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
+4. **Answers with evidence** (in progress; one way to call any model, with the privacy
+   gate first, is done): a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
    (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does
