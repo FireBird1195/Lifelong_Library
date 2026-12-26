@@ -97,9 +97,10 @@ the right 10), so they wait until the benchmark shows how much they lose on real
 **Embedding is the slow part, and it happens once.** With the full-precision model
 (decision 0018), measured at about 0.29 s per passage of real book text on a 4-core CPU
 (0.13 s with the 8-bit model it replaced): a 300-page book takes about 7 minutes, and 100
-books about 12 hours. An RTX 4050 laptop GPU embedded 273 passages a second with the same
-model, about 18 times the CPU's rate on the same laptop; using the GPU from the library is
-the next step. Indexing can stop and resume, and runs only for new text.
+books about 12 hours. With an NVIDIA GPU (`uv sync --extra gpu`) the same model runs 8 passages at a time:
+138 passages a second on an RTX 4050 laptop GPU, 25 times that laptop's CPU (5.5), with the
+same vectors (decision 0019). Searching stays on the CPU, about 120 ms per search on that
+laptop. Indexing can stop and resume, and runs only for new text.
 
 The wider list of hard cases over a lifetime (conflicting sources, outdated advice, charts,
 sensitive topics) is in [`edge-cases.md`](edge-cases.md).

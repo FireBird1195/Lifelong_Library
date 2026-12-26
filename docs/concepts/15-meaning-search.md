@@ -95,6 +95,18 @@ That matters more than a point of MRR: your library will outlive this computer, 
 vectors must mean the same thing on the next one. The cost is a bigger download (2.4 GB
 instead of 0.6 GB) and slower indexing on a CPU (`docs/decisions/0018-full-precision-meaning.md`).
 
+Two things keep it that way (`docs/decisions/0019-gpu-and-reference-check.md`):
+
+* **A reference check.** The model's spec carries the vector of one fixed sentence, made
+  on the reference machine. Before `lib meaning index` writes anything, it embeds that
+  sentence and compares: below a cosine of 0.999 it stops. Full precision measured above
+  0.99999 on every machine tried.
+* **The GPU runs the same file.** With an NVIDIA GPU (`uv sync --extra gpu`), ONNX Runtime
+  runs the same model on the GPU, 8 passages at a time: 138 a second on an RTX 4050
+  laptop, against 5.5 on its CPU, with vectors equal to the CPU's (lowest cosine
+  0.999999). Padding several texts to one length goes on the left, so each still ends at
+  the last position, where the model writes its summary.
+
 ## Check yourself
 
 1. You re-import the same book under a new file name with one extra preface page. How
