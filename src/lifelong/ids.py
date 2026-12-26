@@ -20,6 +20,7 @@ PREFIXES = {
     "event": "evt",
     "question": "qst",
     "eval_run": "run",
+    "answer": "ans",
 }
 
 

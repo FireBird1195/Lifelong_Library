@@ -1,8 +1,7 @@
 """What may leave this machine, and for which kind of model.
 
-Nothing is sent anywhere in this phase. This module exists now so that the rule is in
-place, and tested, before the first feature that could send anything (Phase 4): every
-request to a model must pass ``check`` first, and ``check`` refuses anything not allowed.
+Every request to a model passes ``check`` first (``models.complete`` calls it), and
+``check`` refuses the whole request if any item in it is not allowed.
 
 Levels for **journal entries** (edge-case field "privacy on entries"):
 
@@ -12,7 +11,8 @@ Levels for **journal entries** (edge-case field "privacy on entries"):
 
 **Editions** already carry ``private`` (default), ``link_only``, ``cloud_permitted`` and
 ``public_demo`` (note 02): only the last two may go to a cloud model, and ``link_only``
-means the text itself is never sent, only a reference.
+means the text itself is never sent, only a reference. An edition's level can be changed
+later (``set_edition_level``); like an entry's, each change is kept with its date.
 
 Changes are recorded, never overwritten, so you can see when an entry was opened up.
 """
@@ -34,6 +34,12 @@ _ENTRY_ALLOWS = {
     "private": {"local_model"},
     "sensitive": set(),
     "cloud_permitted": {"local_model", "cloud_model"},
+}
+EDITION_LEVELS = {
+    "private": "only a model on this machine may read it",
+    "link_only": "no model reads its text; only a reference to it",
+    "cloud_permitted": "may be sent to a cloud model",
+    "public_demo": "public text for the demo library; any model may read it",
 }
 _EDITION_ALLOWS = {
     "private": {"local_model"},
@@ -89,12 +95,37 @@ def level_of(conn: sqlite3.Connection, entry_id: str) -> str:
 
 
 def _edition_level(conn: sqlite3.Connection, edition_id: str) -> str | None:
-    """The edition's level, or None if it does not exist or was deleted."""
+    """The edition's level, or None if it does not exist or was deleted.
+
+    The newest recorded change wins; with none, the level it was imported with.
+    """
     row = conn.execute(
-        "SELECT e.privacy FROM edition e JOIN live_edition le ON le.id = e.id WHERE e.id = ?",
+        "SELECT COALESCE((SELECT level FROM edition_privacy p WHERE p.edition_id = e.id"
+        " ORDER BY recorded_at DESC, id DESC LIMIT 1), e.privacy)"
+        " FROM edition e JOIN live_edition le ON le.id = e.id WHERE e.id = ?",
         (edition_id,),
     ).fetchone()
     return row[0] if row else None
+
+
+def edition_level(conn: sqlite3.Connection, edition_id: str) -> str:
+    level = _edition_level(conn, edition_id)
+    if level is None:
+        raise KeyError(f"no edition {edition_id}")
+    return level
+
+
+def set_edition_level(conn: sqlite3.Connection, edition_id: str, level: str) -> None:
+    """Change an edition's level. Earlier levels stay in its history."""
+    if level not in EDITION_LEVELS:
+        raise ValueError(f"unknown privacy level {level!r}; use one of {', '.join(EDITION_LEVELS)}")
+    with dbmod.Transaction(conn):
+        if _edition_level(conn, edition_id) is None:
+            raise KeyError(f"no edition {edition_id}")
+        conn.execute(
+            "INSERT INTO edition_privacy (edition_id, level, recorded_at) VALUES (?, ?, ?)",
+            (edition_id, level, utc_now()),
+        )
 
 
 def allowed(conn: sqlite3.Connection, record_id: str, destination: str) -> bool:
