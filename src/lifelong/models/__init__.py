@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 from .. import db as dbmod
 from .. import privacy
 from ..clock import utc_now
+from . import keys  # noqa: F401  (the CLI reads models.keys)
 
 PROVIDERS = ("ollama", "anthropic", "openai", "gemini", "openai_compatible")
 OLLAMA_URL = "http://localhost:11434"

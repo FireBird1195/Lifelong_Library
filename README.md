@@ -184,7 +184,7 @@ benchmark says, and what was tried and not kept.
 
 ### Language models
 
-Answers (Phase 4, in progress) will be written by a language model, only from quotes in
+Answers (Phase 4, in progress) are written by a language model, only from quotes in
 your library. Ollama on this machine is the default; Claude, ChatGPT, Gemini or any
 OpenAI-compatible service work with your own key, and only read records you mark
 `cloud_permitted` (`docs/concepts/22-choosing-a-model.md`):
@@ -202,6 +202,16 @@ uv run lib model status                          # the model, where text goes, t
 
 Every request passes the privacy gate first, and a failure is reported, never retried on
 another provider.
+
+Then ask a question. The answer is written only from numbered quotes of your library, and
+every sentence is checked: it must cite a quote it was given, and words in quotation marks
+must really be in that quote. A sentence that fails is shown marked, never as fact
+(`docs/concepts/23-answers-you-can-check.md`):
+
+```powershell
+uv run lib ask "how should I negotiate my salary?"
+uv run lib privacy ed_... cloud_permitted        # let a cloud model read this edition
+```
 
 ### Benchmark
 
@@ -368,8 +378,9 @@ are in [`docs/limits.md`](docs/limits.md).
    reference vector before anything is written; the reranker was tried again on a GPU and
    still did not help. With an NVIDIA GPU, indexing runs 25 times faster
    (`docs/decisions/0019-gpu-and-reference-check.md`).
-4. **Answers with evidence** (in progress; one way to call any model, with the privacy
-   gate first, is done): a model answers only from retrieved evidence, every sentence
+4. **Answers with evidence** (in progress; done: one way to call any model, with the
+   privacy gate first, and `lib ask` with every sentence's citation checked; next: the
+   answer benchmark): a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
    (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does

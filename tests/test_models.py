@@ -396,3 +396,14 @@ def test_model_commands(tmp_path, monkeypatch, no_keys):
     assert "Hello from the test." in result.output
     result = runner.invoke(app, ["model", "use", "openai_compatible", "m"])
     assert result.exit_code == 1 and "--base-url" in result.output
+
+
+def test_models_keys_is_reachable_without_importing_it_first():
+    # The CLI reads models.keys; in this file the import at the top hid that it was never
+    # imported by the package itself, and `lib model use` failed on a real run.
+    import subprocess
+
+    code = "import lifelong.models as m; print(m.keys.SERVICE)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "lifelong-library"

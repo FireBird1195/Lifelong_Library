@@ -13,7 +13,18 @@ from typing import Annotated
 
 import typer
 
-from . import anchors, catalogue, journal, meaning, models, quality, retention, views, voices
+from . import (
+    anchors,
+    answers,
+    catalogue,
+    journal,
+    meaning,
+    models,
+    quality,
+    retention,
+    views,
+    voices,
+)
 from . import backup as backups
 from . import db as dbmod
 from . import evaluate as evals
@@ -809,6 +820,76 @@ def model_test(
         typer.echo(f"  note: {reply.note}")
 
 
+@app.command()
+def ask(
+    question: str,
+    pages: Annotated[int, typer.Option(help="How many pages to give the model")] = 6,
+    provider: Annotated[str | None, typer.Option(help="Ask this provider instead")] = None,
+    model: Annotated[str | None, typer.Option(help="Ask this model instead")] = None,
+    base_url: BaseUrl = None,
+    use_meaning: MeaningOption = None,
+) -> None:
+    """Answer a question only from your library, with every sentence checked against the
+    quotes it cites."""
+    if answers.CRISIS.search(question):
+        typer.secho(answers.HELP_FIRST, bold=True)
+        typer.echo()
+    with open_library() as lib:
+        choice = models.current(lib.conn)
+        if provider or model:
+            if not (provider and model):
+                fail("give both --provider and --model")
+            choice = _choice_or_fail(provider, model, base_url)
+        if choice is None:
+            fail("no model chosen yet:  lib model use ollama qwen3:8b")
+        embedder = _embedder(lib, use_meaning)
+        if models.destination(choice) == "cloud_model":
+            typer.echo(f"asking {choice.label}, a cloud model (only cloud_permitted pages go)")
+        try:
+            answer = answers.ask(lib.conn, question, choice, embedder=embedder, pages=pages)
+        except answers.AnswerError as exc:
+            fail(str(exc))
+    _print_answer(answer)
+
+
+def _print_answer(answer: answers.Answer) -> None:
+    if answer.withheld:
+        typer.echo(f"({answer.withheld} matching page(s) left out: this model may not read them)")
+    if answer.abstained:
+        typer.echo(f"Your library does not seem to cover this: {answer.reason}.")
+        if answer.quotes:
+            typer.echo("The closest pages, to check yourself:")
+            for q in answer.quotes[:3]:
+                typer.echo(f"  {q.hit.source}, {q.hit.location}  ({q.edition_id})")
+        return
+    reply = answer.reply
+    typer.echo(
+        f"Written by {reply.provider} {reply.model} from {len(answer.quotes)} page(s)"
+        " of your library. Check each source before relying on it."
+    )
+    if reply.note:
+        typer.echo(f"note: {reply.note}")
+    typer.echo()
+    for sentence in answer.sentences:
+        cites = "".join(f"[{n}]" for n in sentence.cites)
+        line = f"{sentence.text} {cites}".strip()
+        if sentence.problem:
+            typer.secho(f"{line}  <- unchecked: {sentence.problem}", fg=typer.colors.YELLOW)
+        else:
+            typer.echo(line)
+    typer.echo()
+    typer.echo("Sources:")
+    for q in answer.cited:
+        typer.echo(f"  [{q.number}] {q.hit.source}, {q.hit.location}  ({q.edition_id})")
+    if answer.unsupported:
+        typer.echo(
+            f"{len(answer.unsupported)} sentence(s) failed a check: read them as the"
+            " model's words, not your library's."
+        )
+    if answer.id:
+        typer.echo(f"saved as {answer.id}")
+
+
 # ---- the journal ----------------------------------------------------------------------
 
 
@@ -930,14 +1011,20 @@ def show(entry: str) -> None:
 
 
 @app.command("privacy")
-def set_privacy(entry: str, level: str) -> None:
-    """Set a journal entry's privacy: private, sensitive or cloud_permitted."""
+def set_privacy(record: str, level: str) -> None:
+    """Set who may read a journal entry (ent_: private, sensitive, cloud_permitted) or an
+    edition (ed_: private, link_only, cloud_permitted, public_demo)."""
     with open_library() as lib:
         try:
-            privacy_rules.set_level(lib.conn, entry, level)
+            if record.startswith("ed_"):
+                privacy_rules.set_edition_level(lib.conn, record, level)
+                meaning_of = privacy_rules.EDITION_LEVELS
+            else:
+                privacy_rules.set_level(lib.conn, record, level)
+                meaning_of = privacy_rules.ENTRY_LEVELS
         except (ValueError, KeyError) as exc:
             fail(str(exc).strip("'\""))
-    typer.echo(f"{entry} is now {level}: {privacy_rules.ENTRY_LEVELS[level]}")
+    typer.echo(f"{record} is now {level}: {meaning_of[level]}")
 
 
 @app.command("journal")
