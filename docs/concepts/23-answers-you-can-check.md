@@ -1,0 +1,80 @@
+# 23. Answers you can check
+
+## The idea
+
+A language model writes fluent text whether or not it knows the answer. The library can't
+make a model honest, so it does three things instead: it hands the model only your
+library's own words, it makes the model say where each sentence came from, and it checks
+those claims before you read them.
+
+```text
+question -> search (keywords + meaning) -> top pages -> numbered quotes -> model -> checks -> you
+```
+
+## Step by step
+
+1. **Search first.** `lib ask` runs the same search as `lib search`. Copyright and contents
+   pages are dropped. If nothing matches, no model is asked and the answer is "your
+   library does not seem to cover this".
+2. **The privacy gate.** For a cloud model, pages from editions you have not marked
+   `cloud_permitted` are left out before the request is built, and the answer says how
+   many. `models.complete` then checks every remaining edition again.
+3. **Numbered quotes.** Up to 6 pages, each cut to about 1,800 characters around the
+   match, are numbered `[Q1]`, `[Q2]` and so on, with title and page.
+4. **Strict rules.** The model is told to use only the quotes, to end every sentence with
+   the numbers it relies on, to keep disagreements as separate positions with their own
+   numbers, to copy exact words exactly, and to reply `NOT COVERED` if the quotes don't
+   answer the question.
+5. **Checks.** Each sentence of the reply is tested:
+
+| Check | Fails when | Shown as |
+| --- | --- | --- |
+| Names a source | no `[Q#]` at all | "unchecked: names no source" |
+| Real source | cites a quote it was not given, like `[Q9]` of 6 | "unchecked: cites a quote it was not given" |
+| Exact words | words in quotation marks are not in the cited quote | "unchecked: the quoted words ... are not in the source" |
+| Abstains honestly | replies `NOT COVERED` | "your library does not seem to cover this" |
+
+A sentence that fails is still shown, in yellow and marked, so you can see what the model
+tried to slip in. It is never shown as fact.
+
+## What these checks do not catch
+
+A sentence can cite `[Q2]` and still say something Q2 doesn't say. Catching that needs a
+second judgement of whether the quote supports the claim, and whether that helps has to be
+measured, not assumed. That is the answer benchmark, the next step: questions with known
+answers, abstention questions, and conflicts, scored for every model the same way.
+
+## Every answer is a record
+
+`answer` keeps the question, the reply, the provider and exact model that answered, its
+settings, a hash of the exact request, the token counts and how many sentences failed a
+check. `answer_quote` keeps each quote the model saw, by block and character position.
+Neither table can be edited or deleted, so an answer can always be traced to what wrote it
+and what it was shown.
+
+## Help comes first
+
+If a question suggests the person asking may be thinking of harming themselves, the
+library shows where to find help before any search or answer.
+
+## Check yourself
+
+1. The model writes "Always ask for 20% more [Q2]." Q2 says "anchor high". Which check
+   catches this, and which doesn't?
+2. Why is no model asked when search finds nothing, instead of letting the model say
+   `NOT COVERED`?
+3. You switch to Claude and get "none may go to a cloud model". What changed, and what are
+   your two ways forward?
+
+<details><summary>Answers</summary>
+
+1. None of today's checks catch it: it names a real source and quotes no exact words. Only
+   a support check, which the answer benchmark will measure, can. That is why every answer
+   says to check each source.
+2. With no quotes, a model can only answer from memory, which breaks rule 1. Not asking
+   is the only way to be sure nothing is invented, and it costs nothing.
+3. Claude is a cloud model, and your editions are `private`, so the gate allows none of
+   them. Either use a model on this machine (`lib model use ollama ...`), or open up
+   specific editions with `lib privacy ed_... cloud_permitted`. That change is recorded
+   with its date.
+</details>

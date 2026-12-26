@@ -39,7 +39,7 @@ def use(monkeypatch, text):
 LOCAL = models.Choice("ollama", "qwen3:8b")
 
 
-# ---- checking a reply ------------------------------------------------------------------------
+# ---- checking a reply ---------------------------------------------------------------------
 
 
 def quote(number, text):
@@ -82,7 +82,7 @@ def test_the_window_cuts_long_pages_around_the_match():
     assert page[start - 1] == " " and page[end] == " "
 
 
-# ---- asking ------------------------------------------------------------------------------------
+# ---- asking -------------------------------------------------------------------------------
 
 
 def test_an_answer_is_written_from_quotes_and_recorded(lib, book, monkeypatch):
@@ -138,7 +138,7 @@ def test_help_comes_first_on_a_crisis_question(lib, book, monkeypatch):
     assert answers.CRISIS.search("how should I negotiate my salary?") is None
 
 
-# ---- the command line -----------------------------------------------------------------------------
+# ---- the command line ---------------------------------------------------------------------
 
 
 def test_lib_ask(tmp_path, monkeypatch, add_pages):
