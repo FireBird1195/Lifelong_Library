@@ -8,10 +8,15 @@ Search then looks for the passages closest to the question.
 
 How it fits the rest of the library:
 
-* **Local and private.** The model (Qwen3-Embedding-0.6B, Apache-2.0, 8-bit, about
-  600 MB) runs on this machine through ONNX Runtime, without PyTorch. Nothing is sent
-  anywhere. ``lib meaning setup`` downloads it once from a pinned revision and checks
+* **Local and private.** The model (Qwen3-Embedding-0.6B, Apache-2.0, full precision,
+  about 2.4 GB) runs on this machine through ONNX Runtime, without PyTorch. Nothing is
+  sent anywhere. ``lib meaning setup`` downloads it once from a pinned revision and checks
   every file's SHA-256.
+* **The same answers on any computer.** The 8-bit version of the model is a quarter of
+  the size, but its arithmetic depends on the processor: on two machines it ranked
+  different pages first for 3 of 5 test questions. Full precision gave the same top
+  pages and scores on an Intel CPU and on a laptop's NVIDIA GPU, so a library indexed on
+  one computer searches correctly on the next (``docs/decisions/0018-full-precision-meaning.md``).
 * **Disposable.** Vectors live in the ``embedding`` table, keyed by the SHA-256 of the
   passage text and the model's name. Deleting them loses nothing; a keyword-index rebuild
   reuses them, and a new model gets its own rows.
@@ -27,7 +32,9 @@ is decided by the benchmark, not by this docstring (``docs/concepts/15-meaning-s
 """
 
 import hashlib
+import shutil
 import sqlite3
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +55,8 @@ class ModelSpec:
     repo: str
     revision: str  # a commit: files at a commit never change
     files: dict  # path in the repo -> SHA-256
+    onnx: str  # the file ONNX Runtime opens; its weights may sit in a file beside it
+    download_bytes: int  # all files together, for the free-space check
 
 
 QWEN3_INT8 = ModelSpec(
@@ -64,8 +73,29 @@ QWEN3_INT8 = ModelSpec(
             "6d0ea863f78b4a84afa3c7fcba1ec341572b5e28121aef77b7092b1dfdf679c7"
         ),
     },
+    onnx="onnx/model_int8.onnx",
+    download_bytes=625_000_000,
 )
-DEFAULT_MODEL = QWEN3_INT8
+# Full precision: the same weights as the model's own release, so its vectors do not
+# depend on the processor. The graph file is small; the weights are in model.onnx_data.
+QWEN3_FULL = ModelSpec(
+    name="qwen3-embedding-0.6b-fp32@c25a394",
+    repo=QWEN3_INT8.repo,
+    revision=QWEN3_INT8.revision,
+    files={
+        "config.json": QWEN3_INT8.files["config.json"],
+        "tokenizer.json": QWEN3_INT8.files["tokenizer.json"],
+        "tokenizer_config.json": QWEN3_INT8.files["tokenizer_config.json"],
+        "onnx/model.onnx": "bf27b2f3f9ef9c32ca337d75b361fa99439deaeaefe82e4701b2dbd8439197cc",
+        "onnx/model.onnx_data": (
+            "f0a61604465929a27e68aa6217c8c89ec6186572f0209fdb7711adda48a9b9a9"
+        ),
+    },
+    onnx="onnx/model.onnx",
+    download_bytes=2_412_000_000,
+)
+DEFAULT_MODEL = QWEN3_FULL
+SPACE_MARGIN = 200_000_000  # left free after a download, for the index that follows
 
 
 class MeaningUnavailable(RuntimeError):
@@ -74,6 +104,33 @@ class MeaningUnavailable(RuntimeError):
 
 def model_dir(home: Path, spec: ModelSpec = DEFAULT_MODEL) -> Path:
     return Path(home) / "models" / spec.name.replace("@", "-")
+
+
+def _fetch(spec: ModelSpec, name: str, target: Path, expected: str, progress) -> None:
+    """Download one file into ``target``, resuming a ``.partial`` left by an earlier try."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    url = f"https://huggingface.co/{spec.repo}/resolve/{spec.revision}/{name}"
+    partial = target.with_name(target.name + ".partial")
+    start = partial.stat().st_size if partial.is_file() else 0
+    request = urllib.request.Request(url, headers={"Range": f"bytes={start}-"} if start else {})
+    progress(f"downloading {name}" + (f", from {start / 1e6:.0f} MB" if start else "") + " ...")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            resumed = start and response.status == 206
+            with partial.open("ab" if resumed else "wb") as out:
+                while chunk := response.read(1 << 20):
+                    out.write(chunk)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 416:  # 416: the partial file is already whole
+            raise MeaningUnavailable(f"could not download {name}: {exc}") from exc
+    except OSError as exc:
+        raise MeaningUnavailable(
+            f"the download of {name} stopped ({exc}); run it again to carry on"
+        ) from exc
+    if _sha256(partial) != expected:
+        partial.unlink()
+        raise MeaningUnavailable(f"{name} did not match its checksum; try again")
+    partial.replace(target)
 
 
 def _sha256(path: Path) -> str:
@@ -92,25 +149,31 @@ def download(home: Path, spec: ModelSpec = DEFAULT_MODEL, *, progress=print) -> 
     """Fetch the model files from the pinned revision and check each SHA-256.
 
     A file is written under a temporary name and renamed only once its hash matches, so
-    an interrupted download never leaves a file that looks complete.
+    an interrupted download never leaves a file that looks complete. Run it again after an
+    interruption and it carries on from where the temporary file stopped: the weights are
+    2 GB, which takes half an hour on a slow connection.
     """
     folder = model_dir(home, spec)
-    for name, expected in spec.files.items():
-        target = folder / name
-        if target.is_file() and _sha256(target) == expected:
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        url = f"https://huggingface.co/{spec.repo}/resolve/{spec.revision}/{name}"
-        progress(f"downloading {name} ...")
-        partial = target.with_name(target.name + ".partial")
-        with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as out:
-            while chunk := response.read(1 << 20):
-                out.write(chunk)
-        actual = _sha256(partial)
-        if actual != expected:
-            partial.unlink()
-            raise MeaningUnavailable(f"{name} did not match its checksum; try again")
-        partial.replace(target)
+    folder.mkdir(parents=True, exist_ok=True)
+    wanted = [
+        name
+        for name, expected in spec.files.items()
+        if not ((folder / name).is_file() and _sha256(folder / name) == expected)
+    ]
+    have = sum(
+        (folder / name).with_name(Path(name).name + ".partial").stat().st_size
+        for name in wanted
+        if (folder / name).with_name(Path(name).name + ".partial").is_file()
+    )
+    need = max(spec.download_bytes - have, 0) + SPACE_MARGIN if wanted else 0
+    free = shutil.disk_usage(folder).free
+    if need > free:
+        raise MeaningUnavailable(
+            f"the model needs {need / 1e9:.1f} GB free and {folder.anchor or folder} has "
+            f"{free / 1e9:.1f} GB; free some space and run it again"
+        )
+    for name in wanted:
+        _fetch(spec, name, folder / name, spec.files[name], progress)
     return folder
 
 
@@ -134,7 +197,7 @@ class Embedder:
         options = ort.SessionOptions()
         options.log_severity_level = 3
         self._session = ort.InferenceSession(
-            str(folder / "onnx" / "model_int8.onnx"), options, providers=["CPUExecutionProvider"]
+            str(folder / spec.onnx), options, providers=["CPUExecutionProvider"]
         )
         self._past = [i.name for i in self._session.get_inputs() if i.name.startswith("past")]
 

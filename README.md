@@ -153,8 +153,9 @@ quoting. See `docs/concepts/12-results-you-can-trust.md`.
 ### Meaning search
 
 Keyword search misses a page that says the same thing in other words. Meaning search runs
-a small model on your machine (about 600 MB, downloaded once; nothing you search leaves
-the computer):
+a small model on your machine (about 2.4 GB, downloaded once; nothing you search leaves
+the computer). It is kept at full precision, so it gives the same results on any computer
+(`docs/decisions/0018-full-precision-meaning.md`):
 
 ```powershell
 uv sync --extra meaning                     # its optional parts
@@ -329,8 +330,10 @@ are in [`docs/limits.md`](docs/limits.md).
      pictures, cited whole, and found from the text that points to them (G2 to G5);
      next, values read off charts, marked as approximate.
 3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
-   questions, holdout MRR 0.51 to 0.78 (p = 0.001). Next: the model on a GPU, then the
-   reranker again.
+   questions, holdout MRR 0.51 to 0.78 (p = 0.001). Full precision since decision 0018,
+   so the same library gives the same results on any computer; the reranker was tried
+   again on a GPU and still did not help. Next: indexing on a GPU (18 times faster,
+   measured), as an option.
 4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged

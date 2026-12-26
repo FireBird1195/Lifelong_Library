@@ -94,11 +94,12 @@ of a second per 100 books on this machine. That is acceptable now. Faster method
 skip vectors lose real answers (on random vectors, comparing bits first found only 3 of
 the right 10), so they wait until the benchmark shows how much they lose on real text.
 
-**Embedding is the slow part, and it happens once.** Measured here at about 0.13 s per
-passage of real book text on a 4-core CPU: a 300-page book takes about 2 minutes, and 100
-books about 4 hours.
-Indexing can stop and resume, and runs only for new text. Running the model on a GPU is
-planned and should be many times faster.
+**Embedding is the slow part, and it happens once.** With the full-precision model
+(decision 0018), measured at about 0.29 s per passage of real book text on a 4-core CPU
+(0.13 s with the 8-bit model it replaced): a 300-page book takes about 7 minutes, and 100
+books about 12 hours. An RTX 4050 laptop GPU embedded 273 passages a second with the same
+model, about 18 times the CPU's rate on the same laptop; using the GPU from the library is
+the next step. Indexing can stop and resume, and runs only for new text.
 
 The wider list of hard cases over a lifetime (conflicting sources, outdated advice, charts,
 sensitive topics) is in [`edge-cases.md`](edge-cases.md).
