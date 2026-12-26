@@ -362,11 +362,12 @@ are in [`docs/limits.md`](docs/limits.md).
    * tables and figures (done): citable blocks, values by row and column, shown as
      pictures, cited whole, and found from the text that points to them (G2 to G5);
      next, values read off charts, marked as approximate.
-3. **Meaning search** (built): local embeddings fused with keyword search; on 217 public
+3. **Meaning search** (done): local embeddings fused with keyword search; on 217 public
    questions, holdout MRR 0.51 to 0.78 (p = 0.001). Full precision since decision 0018,
-   so the same library gives the same results on any computer; the reranker was tried
-   again on a GPU and still did not help. Next: indexing on a GPU (18 times faster,
-   measured), as an option.
+   so the same library gives the same results on any computer, checked against a
+   reference vector before anything is written; the reranker was tried again on a GPU and
+   still did not help. With an NVIDIA GPU, indexing runs 25 times faster
+   (`docs/decisions/0019-gpu-and-reference-check.md`).
 4. **Answers with evidence:** a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
