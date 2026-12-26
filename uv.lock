@@ -718,7 +718,7 @@ name = "cuda-bindings"
 version = "13.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "python_full_version < '3.15' or platform_python_implementation == 'PyPy' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "cuda-pathfinder", marker = "(python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (python_full_version < '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/03/ed/cebf3832661094e57804f4bb98cccbf756978a12d748f02dacb03f79f786/cuda_bindings-13.5.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:956b02834f51bbc18149f1b064ec494027bd30af164cbedcb2f836958ef36ddc", size = 7340228, upload-time = "2026-12-08T01:03:26.951Z" },
@@ -765,30 +765,30 @@ wheels = [
 
 [package.optional-dependencies]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 cufile = [
     { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 
 [[package]]
@@ -1818,6 +1818,7 @@ dependencies = [
 [package.optional-dependencies]
 gpu = [
     { name = "numpy" },
+    { name = "nvidia-cublas", version = "13.11.0.59", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
     { name = "onnxruntime-gpu", extra = ["cuda", "cudnn"], marker = "(sys_platform != 'darwin' and extra == 'extra-16-lifelong-library-gpu') or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
     { name = "sqlite-vec" },
     { name = "tokenizers" },
@@ -1855,6 +1856,7 @@ requires-dist = [
     { name = "keyring", marker = "extra == 'offsite'", specifier = ">=25" },
     { name = "numpy", marker = "extra == 'gpu'", specifier = ">=2" },
     { name = "numpy", marker = "extra == 'meaning'", specifier = ">=2" },
+    { name = "nvidia-cublas", marker = "sys_platform == 'win32' and extra == 'gpu'", specifier = ">=13.11" },
     { name = "onnxruntime", marker = "extra == 'meaning'", specifier = ">=1.20" },
     { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], marker = "sys_platform != 'darwin' and extra == 'gpu'", specifier = ">=1.32" },
     { name = "pypdf", extras = ["crypto"], specifier = ">=6.0" },
@@ -2460,12 +2462,45 @@ wheels = [
 name = "nvidia-cublas"
 version = "13.4.3.11"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.14' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version < '3.14' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version < '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
 dependencies = [
-    { name = "nvidia-cuda-nvrtc" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/87/a1/539b16c54e3f0d15e4739ac4e2855fe022b370d963dd1e3264992353e5d9/nvidia_cublas-13.4.3.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:6dcd22a3f6e7feaef1a22bfa98faa101c85673b4986926064f1c220437ea038e", size = 513053856, upload-time = "2026-10-28T16:04:38.534Z" },
     { url = "https://files.pythonhosted.org/packages/42/4c/88be5ab23a60197dce6c4af7098be80fde0bbd146186d4908e50cc5823ab/nvidia_cublas-13.4.3.11-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:56682374ec2a1c386b20308a834ebb346c438db29db143e6e75b70b1b0009eea", size = 404880902, upload-time = "2026-10-28T16:05:56.301Z" },
+]
+
+[[package]]
+name = "nvidia-cublas"
+version = "13.11.0.59"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version < '3.14' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
+    "python_full_version < '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
+]
+dependencies = [
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu') or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/00/2e4c5fea10635a4c722f5d6e6b854ab6846ece521c0f78c6fe873a84e937/nvidia_cublas-13.11.0.59-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:f174229685d908a1c98313d1ac6c9acb7e5072d6c8c3830c237deb8ea3789ad8", size = 401110711, upload-time = "2026-12-07T17:07:51.173Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/ab/81288302e929641df74a6003666893b45948509493d52071c6402793b54d/nvidia_cublas-13.11.0.59-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:76ab19833fe8b305ca9ff74a83a695c893e1e8bdafa1c23c0520c12d16ba7ef8", size = 515919281, upload-time = "2026-12-07T17:07:17.489Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/c8/1cffcc871945b15f841dc38b0667cc9c47581e355765f6a334e5718bdf5f/nvidia_cublas-13.11.0.59-py3-none-win_amd64.whl", hash = "sha256:d588500dea1bbb55139862456cfb9d869c984ffd408a28f04351a47f19eec3b0", size = 382714188, upload-time = "2026-12-07T17:14:54.346Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/1c/758b2fd238664ca03d642641fd3da125a9353887df6dad58bb89d887019c/nvidia_cublas-13.11.0.59-py3-none-win_arm64.whl", hash = "sha256:8ad000cdd61a781e3af1a3ec4d3521dc1815728f0fecbe8d29d4e34b629fba9f", size = 220949031, upload-time = "2026-12-07T17:19:19.704Z" },
 ]
 
 [[package]]
@@ -2514,7 +2549,8 @@ name = "nvidia-cudnn-cu13"
 version = "9.28.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas" },
+    { name = "nvidia-cublas", version = "13.4.3.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cublas", version = "13.11.0.59", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu') or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/08/b2/e50ec98e7d746d194aafab84dfb5a49b29ba1934441ddc613833ea0bdac7/nvidia_cudnn_cu13-9.28.1.4-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:759b6a4919951ed8ec603dec97b96f6a6396c8269b95b3d345526e2471fb433d", size = 597008823, upload-time = "2026-11-06T21:49:26.555Z" },
@@ -2528,7 +2564,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -2564,9 +2600,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas" },
-    { name = "nvidia-cusparse" },
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-cublas", version = "13.4.3.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cusparse", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -2579,7 +2615,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -2622,7 +2658,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/a3/a17ee2e50d4cdf0a18716d8ded8be8248430f768c87f6807d431681645c2/nvidia_nvshmem_cu13-3.8.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:8120175024f52a64323cfc5d645e95ac7345f1ee243a998d140ce19163285294", size = 181881399, upload-time = "2026-09-22T19:28:14.298Z" },
@@ -3967,8 +4003,8 @@ name = "secretstorage"
 version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cryptography" },
-    { name = "jeepney" },
+    { name = "cryptography", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "jeepney", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning') or (sys_platform == 'win32' and extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [
@@ -4185,7 +4221,7 @@ dependencies = [
     { name = "fsspec" },
     { name = "jinja2" },
     { name = "networkx" },
-    { name = "nvidia-cublas", marker = "sys_platform == 'linux' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
+    { name = "nvidia-cublas", version = "13.4.3.11", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'linux' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
     { name = "nvidia-cudnn-cu13", marker = "sys_platform == 'linux' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
     { name = "nvidia-cusolver", marker = "sys_platform == 'linux' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },
     { name = "nvidia-cusparselt-cu13", marker = "sys_platform == 'linux' or (extra == 'extra-16-lifelong-library-gpu' and extra == 'extra-16-lifelong-library-meaning')" },

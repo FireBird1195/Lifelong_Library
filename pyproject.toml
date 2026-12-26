@@ -23,6 +23,8 @@ meaning = [
 gpu = [
     "numpy>=2",
     "onnxruntime-gpu[cuda,cudnn]>=1.32; sys_platform != 'darwin'",
+    # The newest cuBLAS that resolves for Linux has no Windows wheel; 13.11 has both.
+    "nvidia-cublas>=13.11; sys_platform == 'win32'",
     "sqlite-vec>=0.1.6",
     "tokenizers>=0.21,<1",
 ]
