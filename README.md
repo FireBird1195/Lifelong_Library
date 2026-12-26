@@ -394,7 +394,8 @@ are in [`docs/limits.md`](docs/limits.md).
 4. **Answers with evidence** (done: one way to call any model, with the privacy gate
    first; `lib ask` with every sentence's citation checked; and the answer benchmark,
    which measured new answer rules: Qwen3 4B on the public dev questions, 0.66 to 0.76,
-   p = 0.04, `docs/decisions/0021-answer-rules-measured.md`): a model answers only from retrieved evidence, every sentence
+   p = 0.04, no change on real books, `docs/decisions/0021-answer-rules-measured.md`):
+   a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
    (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does

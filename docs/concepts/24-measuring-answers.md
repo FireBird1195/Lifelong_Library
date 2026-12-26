@@ -83,7 +83,12 @@ What the first run taught:
 * **Search is now the bigger limit**: of 58 covered dev questions, 8 got no page at all.
   A typical answer takes about 5 seconds on this CPU (p95 21 s).
 
-On the owner's bought books: being measured.
+**On real books** (the owner's 7 bought books, 46 private questions, 8 not covered),
+the same model scored 0.52 with the old rules and 0.50 with the new ones (p = 1.0). Every
+uncovered question got no answer. The right page was among the 6 quotes for only 58% of
+covered questions: on long, real pages, search is what holds answers back. Each answer
+took about 85 seconds on the 4-core CPU, because real pages make long prompts; running
+the model on a GPU should be much faster, but that is not measured yet.
 
 ## Check yourself
 

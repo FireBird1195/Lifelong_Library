@@ -108,8 +108,9 @@ laptop. Indexing can stop and resume, and runs only for new text.
 with `lib eval answers` (`docs/concepts/24-measuring-answers.md`), Qwen3 4B on the public
 dev questions gives a good, fully checked answer 76% of the time; on 8 of 58 covered
 questions search found no page, so no model could answer. A small local model on a
-4-core CPU takes about 5 seconds for a typical answer from short pages, and longer when the
-pages are long. The checks catch a sentence without a source and misquoted words, not a
+4-core CPU takes about 5 seconds for a typical answer from short pages, and about 85
+seconds from the long pages of real books. On real books, the right page was among the 6
+quotes for only 58% of questions, so search is the first thing to improve. The checks catch a sentence without a source and misquoted words, not a
 sentence that cites the right quote and says something it doesn't: check the source
 before you rely on it.
 
