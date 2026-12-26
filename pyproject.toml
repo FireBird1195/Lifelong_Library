@@ -17,6 +17,17 @@ meaning = [
     "sqlite-vec>=0.1.6",
     "tokenizers>=0.21,<1",  # 1.0 changed the API this code uses
 ]
+# Meaning search on an NVIDIA GPU: ONNX Runtime's GPU build and the CUDA 13 libraries it
+# loads (about 2 GB). It replaces the meaning extra, so install one or the other:
+# uv sync --extra gpu. Same model, same vectors (Embedder.check); indexing is much faster.
+gpu = [
+    "numpy>=2",
+    "onnxruntime-gpu[cuda,cudnn]>=1.32; sys_platform != 'darwin'",
+    # The newest cuBLAS that resolves for Linux has no Windows wheel; 13.11 has both.
+    "nvidia-cublas>=13.11; sys_platform == 'win32'",
+    "sqlite-vec>=0.1.6",
+    "tokenizers>=0.21,<1",
+]
 # The off-site copy (offsite.py) keeps restic's password in the system credential store.
 # restic itself is a separate program: winget install restic.restic.
 offsite = ["keyring>=25"]
@@ -38,6 +49,10 @@ dev = [
     "ranx>=0.3.21",
     "ruff>=0.6",
 ]
+
+[tool.uv]
+# Both provide the onnxruntime module, so a library uses one of them.
+conflicts = [[{ extra = "meaning" }, { extra = "gpu" }]]
 
 [build-system]
 requires = ["hatchling"]

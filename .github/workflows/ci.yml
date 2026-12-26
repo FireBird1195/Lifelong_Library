@@ -26,7 +26,8 @@ jobs:
       - name: Install restic (for the off-site tests)
         if: runner.os == 'Windows'
         run: choco install restic -y --no-progress
-      - run: uv sync --locked --all-extras --no-extra layout  # Docling is ~2 GB; see test_layout.py
+      # Docling is ~2 GB (see test_layout.py); the gpu extra replaces meaning and needs a GPU.
+      - run: uv sync --locked --all-extras --no-extra layout --no-extra gpu
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
