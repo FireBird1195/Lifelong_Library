@@ -16,9 +16,10 @@ they use. Your question gets a vector too, and the closest passages are found.
 1. **One vector per distinct text.** Each passage's text has a SHA-256. Vectors are stored
    by (model name, text hash), so a reprint with the same pages is not embedded again, and
    vectors from two different models are never compared with each other.
-2. **The model runs on your machine.** Qwen3-Embedding-0.6B, in an 8-bit version (about
-   600 MB) run by ONNX Runtime. `lib meaning setup` downloads it once from a pinned
-   revision and checks every file's hash. Nothing you search is sent anywhere.
+2. **The model runs on your machine.** Qwen3-Embedding-0.6B at full precision (about
+   2.4 GB) run by ONNX Runtime. `lib meaning setup` downloads it once from a pinned
+   revision and checks every file's hash; if the download stops, run it again and it
+   carries on. Nothing you search is sent anywhere.
 3. **Closeness is cosine similarity**, from -1 to 1 (for these vectors, 0 to 1 in
    practice). sqlite-vec computes it inside SQLite.
 4. **Two rankings become one** by reciprocal rank fusion: each page scores
@@ -71,14 +72,28 @@ The rule is: keep a change only if the benchmark shows it helps.
 
 | Tried (217 questions) | Dev MRR | Holdout MRR | Cost on a 4-core CPU | Kept? |
 | --- | --- | --- | --- | --- |
-| The 8-bit model (current) | 0.824 | 0.780 | about 0.1 s per search | yes |
+| The 8-bit model (used until decision 0018) | 0.824 | 0.780 | about 0.1 s per search | replaced |
 | Full-precision model in PyTorch | 0.798 (p = 0.23) | 0.821 (p = 0.53) | 4 times slower | no |
 | Qwen3-Reranker-0.6B re-ordering the top 20 | 0.837 (p = 0.13) | 0.809 (p = 0.50) | 1 to 2 s per search | not yet |
 | The same reranker dropping matches it rates under 0.5 | 0.762 (p = 0.002, worse) | 0.738 | as above | no |
 
 The reranker helps a little in both splits, but not enough to rule out luck, and it costs
-a second or two per search here. Worth trying again on a GPU, where it should take a
-fraction of that.
+a second or two per search here. Tried again on a GPU (an RTX 4050 laptop): 74 ms per
+search, holdout 0.738 to 0.762 (p = 0.50), dev unchanged. Still not kept.
+
+## The same answers on every computer
+
+The 8-bit model was replaced after its first run on a second computer. Same code, same
+files, same library, different processor: the laptop scored 0.80 and 0.74 where the
+development machine scored 0.83 and 0.78, and for three of five test questions the two
+machines put a different page first. The 8-bit model does its arithmetic in whole
+numbers, and how that is done depends on the processor's instructions. Full precision
+gave the same top pages and the same scores, to three or four decimal places, on an Intel
+CPU and on the laptop's NVIDIA GPU.
+
+That matters more than a point of MRR: your library will outlive this computer, and its
+vectors must mean the same thing on the next one. The cost is a bigger download (2.4 GB
+instead of 0.6 GB) and slower indexing on a CPU (`docs/decisions/0018-full-precision-meaning.md`).
 
 ## Check yourself
 
@@ -88,6 +103,8 @@ fraction of that.
    similarity?
 3. A question about pandas gets a meaning-only match at 0.59 from a page about SQL. Why
    not raise the threshold to 0.60?
+4. You index your library on a laptop and later move it to a new desktop. Why did the
+   8-bit model make this a problem, when the benchmark score barely changed?
 
 <details><summary>Answers</summary>
 
@@ -99,4 +116,8 @@ fraction of that.
 3. Right answers on the benchmark go as low as 0.51, so a threshold of 0.60 would drop
    real answers to remove one trap. Similarity alone cannot tell them apart; checking the
    quote against the question in the answer phase can.
+4. The vectors stored on the laptop and the question embedded on the desktop would come
+   from slightly different arithmetic, so the same question could put a different page
+   first. A benchmark score is an average over many questions and hides that; comparing
+   the top pages question by question on both machines shows it.
 </details>

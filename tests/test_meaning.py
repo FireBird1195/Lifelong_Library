@@ -7,6 +7,7 @@ at the end, only when its files are present.
 """
 
 import hashlib
+import io
 import os
 from pathlib import Path
 
@@ -252,3 +253,92 @@ def test_vectors_saved_before_the_change_are_converted_not_embedded_again(lib, a
     old = "SELECT count(*) FROM sqlite_schema WHERE name = 'embedding_float32'"
     assert lib.conn.execute(old).fetchone()[0] == 0
     assert "money" in searching.search(lib.conn, "cash", embedder=embedder)[0].snippet
+
+
+# ---- downloading the model -----------------------------------------------------------------
+
+BODY = b"weights " * 1000
+
+
+def _spec(**changes):
+    values = {
+        "name": "tiny-model@1",
+        "repo": "example/tiny",
+        "revision": "abc",
+        "files": {"onnx/model.onnx_data": hashlib.sha256(BODY).hexdigest()},
+        "onnx": "onnx/model.onnx",
+        "download_bytes": len(BODY),
+    }
+    values.update(changes)
+    return meaning.ModelSpec(**values)
+
+
+class _Response(io.BytesIO):
+    def __init__(self, data, status):
+        super().__init__(data)
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _serve(monkeypatch, asked):
+    def urlopen(request, timeout):
+        wanted = request.get_header("Range")
+        asked.append(wanted)
+        start = int(wanted.split("=")[1].rstrip("-")) if wanted else 0
+        return _Response(BODY[start:], 206 if wanted else 200)
+
+    monkeypatch.setattr(meaning.urllib.request, "urlopen", urlopen)
+
+
+def test_an_interrupted_download_carries_on_where_it_stopped(tmp_path, monkeypatch):
+    spec = _spec()
+    folder = meaning.model_dir(tmp_path, spec)
+    (folder / "onnx").mkdir(parents=True)
+    (folder / "onnx" / "model.onnx_data.partial").write_bytes(BODY[:3000])
+    asked = []
+    _serve(monkeypatch, asked)
+
+    meaning.download(tmp_path, spec, progress=lambda _: None)
+
+    assert asked == ["bytes=3000-"]
+    assert (folder / "onnx" / "model.onnx_data").read_bytes() == BODY
+    assert not (folder / "onnx" / "model.onnx_data.partial").exists()
+
+
+def test_a_download_that_does_not_match_its_checksum_is_thrown_away(tmp_path, monkeypatch):
+    spec = _spec(files={"onnx/model.onnx_data": "0" * 64})
+    _serve(monkeypatch, [])
+    with pytest.raises(meaning.MeaningUnavailable, match="checksum"):
+        meaning.download(tmp_path, spec, progress=lambda _: None)
+    assert not list(meaning.model_dir(tmp_path, spec).rglob("model.onnx_data*"))
+
+
+def test_the_download_is_refused_without_room_for_it(tmp_path, monkeypatch):
+    asked = []
+    _serve(monkeypatch, asked)
+    huge = _spec(download_bytes=10**15)
+    with pytest.raises(meaning.MeaningUnavailable, match="GB free"):
+        meaning.download(tmp_path, huge, progress=lambda _: None)
+    assert asked == []
+
+
+def test_files_already_downloaded_are_not_fetched_again(tmp_path, monkeypatch):
+    spec = _spec(download_bytes=10**15)  # would be refused if anything were left to fetch
+    target = meaning.model_dir(tmp_path, spec) / "onnx" / "model.onnx_data"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(BODY)
+    asked = []
+    _serve(monkeypatch, asked)
+    meaning.download(tmp_path, spec, progress=lambda _: None)
+    assert asked == []
+
+
+def test_the_default_model_is_full_precision():
+    spec = meaning.DEFAULT_MODEL
+    assert spec.onnx in spec.files and "int8" not in spec.name
+    assert spec.name != meaning.QWEN3_INT8.name  # so old vectors are never mixed with new

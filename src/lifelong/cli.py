@@ -619,15 +619,21 @@ def _embedder(lib: Library, wanted: bool | None):
 
 @meaning_app.command("setup")
 def meaning_setup() -> None:
-    """Download the meaning model (about 600 MB, once) and check every file."""
+    """Download the meaning model (about 2.4 GB, once) and check every file.
+
+    Interrupted? Run it again: it carries on where it stopped.
+    """
     with open_library() as lib:
         try:
             folder = meaning.download(lib.home, progress=typer.echo)
             meaning.Embedder(folder)
         except meaning.MeaningUnavailable as exc:
             fail(str(exc))
+        old = meaning.model_dir(lib.home, meaning.QWEN3_INT8)
     typer.echo(f"ready: {folder}")
-    typer.echo("next: lib meaning index")
+    if old.is_dir():
+        typer.echo(f"the 8-bit model it replaces is no longer used; delete {old} to free 0.6 GB")
+    typer.echo("next: lib meaning index (it embeds every passage again with this model)")
 
 
 @meaning_app.command("index")
