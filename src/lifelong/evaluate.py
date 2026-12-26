@@ -114,6 +114,7 @@ class Run:
     config: dict
     metrics: dict
     results: list[dict]
+    benchmark: str = "search"  # or "answers" (answer_eval)
 
 
 # ---- questions ----------------------------------------------------------------------------
@@ -487,6 +488,7 @@ def _run_from(row: sqlite3.Row) -> Run:
         config=json.loads(row["config_json"]),
         metrics=json.loads(row["metrics_json"]),
         results=json.loads(row["results_json"]),
+        benchmark=row["benchmark"],
     )
 
 

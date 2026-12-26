@@ -50,15 +50,20 @@ SYSTEM = f"""You answer a question using only numbered quotes from the reader's 
 Rules:
 1. Use only what the quotes say. Add nothing from memory or general knowledge.
 2. End every sentence with the numbers of the quotes it relies on, like [Q2] or [Q1][Q3].
-3. If the quotes disagree, say so and give each position with its own quote numbers.
-   Do not average them or pick a winner.
-4. To repeat the author's exact words, put them in double quotation marks, copied exactly.
-5. If the quotes do not answer the question, reply with exactly: {NOT_COVERED}
-6. Keep it short: at most 6 sentences, plain words, no headings."""
+   A sentence without a number is not allowed.
+3. Do not describe the quotes or say what they leave out. If they answer only part of the
+   question, answer that part and stop.
+4. If the quotes disagree, give each position in its own sentence with its own quote
+   numbers, then say they disagree in a sentence that cites both. Do not average them or
+   pick a winner.
+5. To repeat the author's exact words, put them in double quotation marks, copied exactly.
+6. If the quotes do not answer the question at all, reply with only: {NOT_COVERED}
+7. Keep it short: at most 6 sentences, plain words, no headings."""
 
 _CITE = re.compile(r"\[Q(\d+)\]")
 _QUOTED = re.compile(r"[\"“]([^\"”]{8,}?)[\"”]")
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"“(])")
+# A sentence ends after . ! ? or a citation, or after a quotation that ends with one.
+_SENTENCE_END = re.compile(r"(?:(?<=[.!?\]])|(?<=[.!?][\"”]))\s+(?=[A-Z0-9\"“(])")
 
 
 class AnswerError(RuntimeError):
@@ -151,20 +156,41 @@ def prompt_for(question: str, quotes: list[Quote]) -> str:
 
 
 def _plain(text: str) -> str:
-    text = text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    """Lower case, single spaces, and one kind of quotation mark: a quotation inside a
+    quotation may use single marks where the book uses double ones."""
+    for curly in '’‘“”"':
+        text = text.replace(curly, "'")
     return " ".join(text.lower().split())
+
+
+def _sentences(text: str) -> list[str]:
+    """Split at sentence ends, but never inside quotation marks: a quote of the author's
+    that holds several sentences stays one sentence, with the citation after it."""
+    quoted = [m.span() for m in re.finditer(r"[\"“][^\"”]*[\"”]", text)]
+    pieces, start = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        if any(a < m.start() < b for a, b in quoted):
+            continue
+        pieces.append(text[start : m.start()])
+        start = m.end()
+    pieces.append(text[start:])
+    return [p for p in pieces if p.strip()]
+
+
+def _is_not_covered(piece: str) -> bool:
+    return piece.strip(" .").upper() == NOT_COVERED
 
 
 def check(reply_text: str, quotes: list[Quote]) -> tuple[bool, list[Sentence]]:
     """(abstained, sentences): each sentence with its quote numbers and any problem."""
-    text = reply_text.strip()
-    if text.strip(" .").upper() == NOT_COVERED or not text:
+    pieces = _sentences(" ".join(reply_text.split()))
+    if not pieces or _is_not_covered(pieces[0]):
         return True, []
     by_number = {q.number: q for q in quotes}
     sentences = []
-    for piece in _SENTENCE_END.split(" ".join(text.split())):
-        if not piece.strip():
-            continue
+    for piece in pieces:
+        if _is_not_covered(piece):
+            continue  # "NOT COVERED" after an answer says nothing about the books
         cites = [int(n) for n in _CITE.findall(piece)]
         words = _CITE.sub("", piece).strip()
         words = re.sub(r"\s+([.,;:!?])", r"\1", words)
@@ -177,7 +203,8 @@ def check(reply_text: str, quotes: list[Quote]) -> tuple[bool, list[Sentence]]:
         else:
             sources = " ".join(_plain(by_number[n].text) for n in set(cites))
             for quoted in _QUOTED.findall(words):
-                if _plain(quoted) not in sources:
+                # A comma or full stop closing a quotation is the writer's, not the author's.
+                if _plain(quoted).rstrip(" ,.;:!?") not in sources:
                     problem = f'the quoted words "{quoted}" are not in the source'
                     break
         if words or cites:

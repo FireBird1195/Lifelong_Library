@@ -69,6 +69,39 @@ def test_quoted_words_must_really_be_in_the_source():
     assert sentences[0].problem.startswith('the quoted words "never name a number first"')
 
 
+def test_a_quotation_of_several_sentences_is_one_sentence():
+    quotes = [quote(1, "Name a number first. Anchor high. Then stay quiet.")]
+    abstained, sentences = answers.check(
+        'The book is blunt: "Name a number first. Anchor high." [Q1] Then wait [Q1].', quotes
+    )
+    assert [(s.text, s.problem) for s in sentences] == [
+        ('The book is blunt: "Name a number first. Anchor high."', ""),
+        ("Then wait.", ""),
+    ]
+
+
+def test_quoting_style_is_not_a_misquote():
+    quotes = [quote(1, 'He said "I can do whatever I want today." It is tempting to agree.')]
+    _, sentences = answers.check(
+        '"I can do whatever I want today," he says [Q1]. '
+        "The goal: \"to say 'I can do whatever I want'\" [Q1].",
+        quotes,
+    )
+    assert [s.problem for s in sentences] == [
+        "",
+        "the quoted words \"to say 'I can do whatever I want'\" are not in the source",
+    ]
+    _, sentences = answers.check("He said \"'I can do whatever I want today.'\" [Q1].", quotes)
+    assert sentences[0].problem == ""
+
+
+def test_not_covered_after_an_answer_is_not_a_sentence():
+    quotes = [quote(1, "Name a number first and anchor high, then stay quiet.")]
+    abstained, sentences = answers.check("Anchor high [Q1]. NOT COVERED", quotes)
+    assert not abstained and [s.text for s in sentences] == ["Anchor high."]
+    assert answers.check("NOT COVERED. The quotes are about saving.", quotes) == (True, [])
+
+
 def test_not_covered_is_an_abstention():
     assert answers.check("NOT COVERED", []) == (True, [])
     assert answers.check("Not covered.", []) == (True, [])

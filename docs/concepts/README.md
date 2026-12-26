@@ -29,3 +29,4 @@ answer them before opening the answers.
 | 21 | [A smaller database](21-a-smaller-database.md) | `meaning.py`, `db.py`, `migrations/0011_smaller_index.sql`, `scripts/scale_test.py` |
 | 22 | [Choosing a model](22-choosing-a-model.md) | `models/`, `migrations/0012_model_choice.sql` |
 | 23 | [Answers you can check](23-answers-you-can-check.md) | `answers.py`, `privacy.py`, `migrations/0013_answers.sql` |
+| 24 | [Measuring answers](24-measuring-answers.md) | `answer_eval.py`, `migrations/0014_answer_runs.sql` |

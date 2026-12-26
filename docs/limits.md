@@ -102,5 +102,21 @@ books about 12 hours. With an NVIDIA GPU (`uv sync --extra gpu`) the same model 
 same vectors (decision 0019). Searching stays on the CPU, about 120 ms per search on that
 laptop. Indexing can stop and resume, and runs only for new text.
 
+## Answers
+
+`lib ask` is only as good as the pages search finds and the model that writes. Measured
+with `lib eval answers` (`docs/concepts/24-measuring-answers.md`), Qwen3 4B on the public
+dev questions gives a good, fully checked answer 76% of the time; on 8 of 58 covered
+questions search found no page, so no model could answer. A small local model on a
+4-core CPU takes about 5 seconds for a typical answer from short pages, and about 85
+seconds from the long pages of real books. On real books, the right page was among the 6
+quotes for only 58% of questions, so search is the first thing to improve. The checks catch a sentence without a source and misquoted words, not a
+sentence that cites the right quote and says something it doesn't: check the source
+before you rely on it.
+
+"How do I stop overspending?" finds nothing in the public books, where one page advises
+keeping a fixed share of every payment: the closest page scores 0.41, below the 0.50
+floor that keeps unrelated questions empty (decision 0020).
+
 The wider list of hard cases over a lifetime (conflicting sources, outdated advice, charts,
 sensitive topics) is in [`edge-cases.md`](edge-cases.md).
