@@ -28,7 +28,10 @@ they use. Your question gets a vector too, and the closest passages are found.
 5. **Your exact words still come first.** A meaning match never outranks a page with your
    exact spelling, and it is labelled "similar meaning (0.62), none of your words", with
    no ready-made `lib pin` line: you choose which words to cite.
-6. **A page found only by meaning must reach 0.50** similarity, chosen before measuring.
+6. **A page found only by meaning must reach 0.50** similarity, chosen before measuring
+   and measured again after the move to full precision: lower floors found a few more
+   pages in the public books but, on real books, mostly returned pages for questions they
+   do not cover (decision 0020).
 
 ## What the benchmark says
 
@@ -45,6 +48,9 @@ anything was measured on them. 48 are in the holdout, chosen by a hash of the qu
 | Exact words and phrases | 1.0 | 1.0 |
 | Correctly finding nothing (dev, 22) | 1.0 | 0.91 |
 
+These are the 8-bit model's numbers. With full precision (decision 0018) the same
+questions score 0.805 on dev and 0.821 on the holdout, and the same on every computer.
+
 The first version of this note had only 12 holdout questions, too few to show
 significance. With 48 the holdout agrees with dev: the gain is very unlikely to be luck.
 
@@ -57,7 +63,7 @@ Honest caveats:
 * **Paraphrases are still weak** (0.55). "Do not break the chain" does not find "never
   skip a day". Meaning search narrows the gap; it does not close it.
 * **It sometimes finds something when the right answer is "nothing".** "ROW_NUMBER in
-  pandas" reached 0.59 against a page about SQL; right answers go as low as 0.51. No
+  pandas" reaches 0.71 against a page about SQL; right answers go as low as 0.28. No
   threshold separates them, so the answer phase must check each quote, and say "your
   library does not cover this" when none supports the answer.
 * **I wrote both the books and the questions.** Your own questions on your own books are
@@ -113,8 +119,8 @@ Two things keep it that way (`docs/decisions/0019-gpu-and-reference-check.md`):
    many passages does `lib meaning index` embed, and why?
 2. Why does fusion add 1/(60 + rank) instead of adding the BM25 score to the cosine
    similarity?
-3. A question about pandas gets a meaning-only match at 0.59 from a page about SQL. Why
-   not raise the threshold to 0.60?
+3. A question about pandas gets a meaning-only match at 0.71 from a page about SQL. Why
+   not raise the threshold to 0.75?
 4. You index your library on a laptop and later move it to a new desktop. Why did the
    8-bit model make this a problem, when the benchmark score barely changed?
 
@@ -125,8 +131,8 @@ Two things keep it that way (`docs/decisions/0019-gpu-and-reference-check.md`):
 2. They are on different scales: BM25 grows with how often rare words appear and has no
    fixed range; cosine stays between -1 and 1. Adding them would let one swamp the other.
    Ranks are on the same scale for both.
-3. Right answers on the benchmark go as low as 0.51, so a threshold of 0.60 would drop
-   real answers to remove one trap. Similarity alone cannot tell them apart; checking the
+3. Half the right answers on the benchmark score below 0.57, so a threshold of 0.75 would
+   drop most real answers to remove one trap. Similarity alone cannot tell them apart; checking the
    quote against the question in the answer phase can.
 4. The vectors stored on the laptop and the question embedded on the desktop would come
    from slightly different arithmetic, so the same question could put a different page

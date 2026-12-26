@@ -21,10 +21,12 @@ question -> search (keywords + meaning) -> top pages -> numbered quotes -> model
    many. `models.complete` then checks every remaining edition again.
 3. **Numbered quotes.** Up to 6 pages, each cut to about 1,800 characters around the
    match, are numbered `[Q1]`, `[Q2]` and so on, with title and page.
-4. **Strict rules.** The model is told to use only the quotes, to end every sentence with
-   the numbers it relies on, to keep disagreements as separate positions with their own
-   numbers, to copy exact words exactly, and to reply `NOT COVERED` if the quotes don't
-   answer the question.
+4. **Strict rules.** The model is told to use only the quotes; to end every sentence with
+   the numbers it relies on (a sentence without one is not allowed); not to describe the
+   quotes or say what they leave out; to give each side of a disagreement its own
+   sentence and numbers, then say they disagree in a sentence citing both; to copy exact
+   words exactly; and to reply only `NOT COVERED` if the quotes don't answer the question.
+   These rules were measured, not guessed (decision 0021).
 5. **Checks.** Each sentence of the reply is tested:
 
 | Check | Fails when | Shown as |
@@ -37,11 +39,16 @@ question -> search (keywords + meaning) -> top pages -> numbered quotes -> model
 A sentence that fails is still shown, in yellow and marked, so you can see what the model
 tried to slip in. It is never shown as fact.
 
+A sentence ends at `.`, `!` or `?`, or after a citation, but never inside quotation marks:
+an author's words quoted whole, several sentences long, are one sentence with one
+citation. A stray `NOT COVERED` after a real answer is dropped, since it says nothing
+about the books; the sentences before it are checked as usual.
+
 ## What these checks do not catch
 
 A sentence can cite `[Q2]` and still say something Q2 doesn't say. Catching that needs a
 second judgement of whether the quote supports the claim, and whether that helps has to be
-measured, not assumed. That is the answer benchmark, the next step: questions with known
+measured, not assumed. The answer benchmark (note 24) is how: questions with known
 answers, abstention questions, and conflicts, scored for every model the same way.
 
 ## Every answer is a record
@@ -69,7 +76,7 @@ library shows where to find help before any search or answer.
 <details><summary>Answers</summary>
 
 1. None of today's checks catch it: it names a real source and quotes no exact words. Only
-   a support check, which the answer benchmark will measure, can. That is why every answer
+   a support check, which would have to prove itself on the answer benchmark, can. That is why every answer
    says to check each source.
 2. With no quotes, a model can only answer from memory, which breaks rule 1. Not asking
    is the only way to be sure nothing is invented, and it costs nothing.

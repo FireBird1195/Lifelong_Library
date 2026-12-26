@@ -40,7 +40,7 @@ from .clock import utc_now
 from .ids import new_id
 
 ASKED_KINDS = ("question", "conflict", "abstain")
-CHECKER = "answers-v1"  # bump when the checks in answers.check change
+CHECKER = "answers-v2"  # bump when the checks in answers.check change
 
 
 def _given(conn: sqlite3.Connection, task: evals.Task, quotes: list[answers.Quote]) -> set:

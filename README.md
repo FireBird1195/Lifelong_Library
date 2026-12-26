@@ -238,6 +238,19 @@ Remove-Item Env:LIFELONG_HOME
 See `docs/concepts/09-measuring-search.md` for Hit@k, MRR, abstention and the holdout. Note 14
 explains the significance test, and the random-input tests that hunt for bugs.
 
+Measure answers the same way: the same questions, asked of your chosen model through
+`lib ask`. Each answer counts as good when it cites a right page and passes every check,
+or, for a question your library does not cover, when there is no answer
+(`docs/concepts/24-measuring-answers.md`):
+
+```powershell
+uv run lib eval answers                           # the dev questions; lists bad answers and why
+uv run lib eval answers --provider ollama --model qwen3:8b   # try another model
+uv run lib eval compare                           # the last two answer runs, with the paired test
+```
+
+A cloud model is asked only after you say yes, because your account pays for it.
+
 To look inside the database without the app, open it read-only in a browser:
 `uv run datasette serve "$HOME\LibraryData\archive.sqlite"`.
 
@@ -378,9 +391,10 @@ are in [`docs/limits.md`](docs/limits.md).
    reference vector before anything is written; the reranker was tried again on a GPU and
    still did not help. With an NVIDIA GPU, indexing runs 25 times faster
    (`docs/decisions/0019-gpu-and-reference-check.md`).
-4. **Answers with evidence** (in progress; done: one way to call any model, with the
-   privacy gate first, and `lib ask` with every sentence's citation checked; next: the
-   answer benchmark): a model answers only from retrieved evidence, every sentence
+4. **Answers with evidence** (done: one way to call any model, with the privacy gate
+   first; `lib ask` with every sentence's citation checked; and the answer benchmark,
+   which measured new answer rules: Qwen3 4B on the public dev questions, 0.66 to 0.76,
+   p = 0.04, `docs/decisions/0021-answer-rules-measured.md`): a model answers only from retrieved evidence, every sentence
    names its source, and the app verifies each citation. When sources disagree, the answer
    names why and shows each position side by side, never averaged
    (`docs/decisions/0008-show-disagreement.md`). It says plainly when your library does
