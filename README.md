@@ -182,6 +182,27 @@ Your exact words still come first. A page found only by meaning is labelled "sim
 meaning (0.62), none of your words". See `docs/concepts/15-meaning-search.md` for what the
 benchmark says, and what was tried and not kept.
 
+### Language models
+
+Answers (Phase 4, in progress) will be written by a language model, only from quotes in
+your library. Ollama on this machine is the default; Claude, ChatGPT, Gemini or any
+OpenAI-compatible service work with your own key, and only read records you mark
+`cloud_permitted` (`docs/concepts/22-choosing-a-model.md`):
+
+```powershell
+uv run lib model use ollama qwen3:8b             # after: ollama pull qwen3:8b
+uv run lib model test                            # one sentence, nothing from your library
+
+uv sync --extra anthropic                        # or: openai, gemini
+uv run lib model key anthropic                   # saved in Windows Credential Manager
+uv run lib model use anthropic claude-opus-5-5
+uv run lib model use openai_compatible mistral-large-latest --base-url https://api.mistral.ai/v1
+uv run lib model status                          # the model, where text goes, the key's source
+```
+
+Every request passes the privacy gate first, and a failure is reported, never retried on
+another provider.
+
 ### Benchmark
 
 Measure search with questions whose answers you know. Pin the quote that answers a
@@ -367,7 +388,8 @@ review.
 
 ## Privacy
 
-Everything runs on your machine. No network calls happen in this phase. Personal files,
+Everything runs on your machine. Your text never leaves it unless you choose a cloud model,
+and then only records you marked `cloud_permitted`. Personal files,
 patient records, employer-confidential material and secrets must never be committed; the
 test fixtures are invented.
 

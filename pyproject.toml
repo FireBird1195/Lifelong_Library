@@ -28,6 +28,11 @@ gpu = [
     "sqlite-vec>=0.1.6",
     "tokenizers>=0.21,<1",
 ]
+# Cloud language models for answers (models/, decision 0010). Ollama needs none of these.
+# Each brings keyring, so the key is kept in the system credential store.
+anthropic = ["anthropic>=2.25", "keyring>=25"]
+openai = ["openai>=3.76", "keyring>=25"]  # also every OpenAI-compatible service
+gemini = ["google-genai>=3.12", "keyring>=25"]
 # The off-site copy (offsite.py) keeps restic's password in the system credential store.
 # restic itself is a separate program: winget install restic.restic.
 offsite = ["keyring>=25"]

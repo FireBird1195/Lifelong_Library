@@ -1,6 +1,7 @@
 # 0010. One provider interface: Ollama by default, any API model by key
 
-* **Status:** accepted (design only; built in Phase 4, the answer phase)
+* **Status:** accepted; the provider layer is built (`src/lifelong/models/`, concept note 22),
+  the answer benchmark comes with `lib ask`
 * **Date:** 2026-12-24
 
 ## Context
