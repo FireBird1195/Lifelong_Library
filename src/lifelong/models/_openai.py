@@ -21,8 +21,12 @@ def complete(request, choice) -> Reply:
             if compatible:
                 how += f" --base-url {choice.base_url}"
             raise ModelError(f"no key for {name}: {how}")
-    # Compatible services still expect max_tokens; OpenAI's own newer models refuse it.
+    # Compatible services still expect max_tokens; OpenAI's own newer models refuse it,
+    # and refuse a temperature too. A compatible server (llama.cpp, LM Studio, vLLM) is
+    # asked for the same answer every time, as Ollama is.
     length = {"max_tokens" if compatible else "max_completion_tokens": request.max_tokens}
+    if compatible:
+        length |= {"temperature": 0, "seed": 0}
     try:
         client = (
             openai.OpenAI(api_key=key, base_url=choice.url)

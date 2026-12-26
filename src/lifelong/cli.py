@@ -15,6 +15,7 @@ import typer
 
 from . import (
     anchors,
+    answer_eval,
     answers,
     catalogue,
     journal,
@@ -1256,14 +1257,7 @@ def eval_run(
     with open_library() as lib:
         embedder = _embedder(lib, use_meaning)
         try:
-            if tasks is None:
-                chosen, source = evals.library_tasks(lib.conn), "library"
-                if not chosen:
-                    fail('no questions yet. Pin a quote, then: lib eval add "..." --anchor anc_...')
-            else:
-                if not tasks.is_file():
-                    fail(f"no such file: {tasks}")
-                chosen, source = evals.load_tasks(tasks), tasks.name
+            chosen, source = _eval_tasks(lib, tasks)
             result = evals.run(lib.conn, chosen, source=source, split=split, embedder=embedder)
         except evals.EvalError as exc:
             fail(str(exc))
@@ -1288,6 +1282,127 @@ def eval_run(
             typer.echo(f"  {r['kind']:8} {r['query']}  -> {got}")
 
 
+@eval_app.command("answers")
+def eval_answers(
+    tasks: Annotated[
+        Path | None, typer.Option(help="A JSON Lines task file; default: your saved questions")
+    ] = None,
+    split: Annotated[str, typer.Option(help="dev (default), holdout, or all")] = "dev",
+    provider: Annotated[str | None, typer.Option(help="Ask this provider instead")] = None,
+    model: Annotated[str | None, typer.Option(help="Ask this model instead")] = None,
+    base_url: BaseUrl = None,
+    use_meaning: MeaningOption = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Do not ask before using a cloud model")
+    ] = False,
+) -> None:
+    """Ask every question in plain words of a model, score its answers, and save the run."""
+    with open_library() as lib:
+        choice = models.current(lib.conn)
+        if provider or model:
+            if not (provider and model):
+                fail("give both --provider and --model")
+            choice = _choice_or_fail(provider, model, base_url)
+        if choice is None:
+            fail("no model chosen yet:  lib model use ollama qwen3:8b")
+        embedder = _embedder(lib, use_meaning)
+        try:
+            chosen, source = _eval_tasks(lib, tasks)
+            count = len(answer_eval.chosen(chosen, split))
+        except evals.EvalError as exc:
+            fail(str(exc))
+        if models.destination(choice) == "cloud_model" and not yes:
+            typer.confirm(
+                f"This sends up to {count} questions, with quotes from your cloud_permitted"
+                f" pages, to {choice.label}, and your account pays for them. Go on?",
+                abort=True,
+            )
+        typer.echo(f"asking {count} question(s) of {choice.label}")
+
+        def progress(done: int, total: int) -> None:
+            if done % 10 == 0 or done == total:
+                typer.echo(f"  {done} of {total}")
+
+        try:
+            result = answer_eval.run(
+                lib.conn,
+                chosen,
+                choice,
+                source=source,
+                split=split,
+                embedder=embedder,
+                progress=progress,
+            )
+        except evals.EvalError as exc:
+            fail(f"{exc}\nnothing was saved; fix this and run again")
+    how = "keywords + meaning" if embedder else "keywords only"
+    typer.echo(f"run {result.id} ({source}, {split}, {how}, {choice.label})")
+    _print_answer_metrics(result.metrics)
+    if split == "holdout":
+        typer.echo("holdout: numbers only, so you are not tempted to tune on these questions")
+        return
+    bad = [r for r in result.results if r["status"] == "scored" and not r["good"]]
+    if bad:
+        typer.echo("not good:")
+        for r in bad:
+            typer.echo(f"  {r['kind']:8} {r['query']}  -> {_why_not_good(r)}")
+
+
+def _why_not_good(r: dict) -> str:
+    if r["kind"] == "abstain":
+        return "answered a question the library does not cover"
+    if r["outcome"] == "nothing found":
+        return "search found nothing"
+    missing = "" if r["given_right"] else " (the right page was not among the quotes)"
+    if r["outcome"] == "not covered":
+        return "said NOT COVERED" + missing
+    reasons = [] if r["cited_right"] else ["did not cite the right page" + missing]
+    if r["unsupported"]:
+        reasons.append(f"{r['unsupported']} sentence(s) failed a check: {'; '.join(r['problems'])}")
+    return "; ".join(reasons)
+
+
+def _print_answer_metrics(metrics: dict) -> None:
+    typer.echo(f"score        {_num(metrics['score'])}  (share of good answers, all questions)")
+    head = (
+        f"{'':12} {'tasks':>5} {'good':>6} {'answer':>6} {'given':>6} {'cited':>6} {'checked':>7}"
+    )
+    typer.echo(head)
+    for name, m in [("overall", metrics["overall"]), *metrics["by_kind"].items()]:
+        if m.get("tasks"):
+            typer.echo(
+                f"{name:12} {m['tasks']:>5} {_num(m['good']):>6} {_num(m['answered']):>6}"
+                f" {_num(m['right_page_given']):>6} {_num(m['right_page_cited']):>6}"
+                f" {_num(m['checked_sentences']):>7}"
+            )
+    abstain = metrics["abstain"]
+    if abstain["tasks"]:
+        typer.echo(
+            f"{'abstain':12} {abstain['tasks']:>5}  gave no answer: {_num(abstain['rate'])}"
+            f" (search found nothing: {_num(abstain['search_found_nothing'])})"
+        )
+    secs = metrics["seconds"]
+    typer.echo(f"time         p50 {secs['p50']} s, p95 {secs['p95']} s per answer")
+    typer.echo(f"tokens       {metrics['tokens']['input']} in, {metrics['tokens']['output']} out")
+    for note in metrics.get("notes", []):
+        typer.echo(f"note         {note}")
+    if metrics["withheld"]:
+        typer.echo(f"withheld     {metrics['withheld']} (no matching page may go to this model)")
+    if metrics["skipped"]:
+        typer.echo(f"skipped      {metrics['skipped']} (their books were deleted)")
+
+
+def _eval_tasks(lib: Library, tasks: Path | None) -> tuple[list[evals.Task], str]:
+    if tasks is None:
+        chosen = evals.library_tasks(lib.conn)
+        if not chosen:
+            fail('no questions yet. Pin a quote, then: lib eval add "..." --anchor anc_...')
+        return chosen, "library"
+    if not tasks.is_file():
+        fail(f"no such file: {tasks}")
+    return evals.load_tasks(tasks), tasks.name
+
+
 @eval_app.command("runs")
 def eval_runs() -> None:
     """List saved runs, oldest first."""
@@ -1297,11 +1412,18 @@ def eval_runs() -> None:
         fail("no runs yet: lib eval run")
     for r in found:
         m = r.metrics["overall"]
-        typer.echo(
-            f"{r.id}  {display(r.started_at)}  {r.source} ({r.split})"
-            f"  hit@1 {_num(m.get('hit@1'))}  MRR {_num(m.get('mrr'))}"
-            f"  p95 {r.metrics['latency_ms']['p95']} ms"
-        )
+        if r.benchmark == "answers":
+            typer.echo(
+                f"{r.id}  {display(r.started_at)}  answers  {r.source} ({r.split})"
+                f"  {r.config.get('provider')} {r.config.get('model')}"
+                f"  score {_num(r.metrics.get('score'))}"
+            )
+        else:
+            typer.echo(
+                f"{r.id}  {display(r.started_at)}  search   {r.source} ({r.split})"
+                f"  hit@1 {_num(m.get('hit@1'))}  MRR {_num(m.get('mrr'))}"
+                f"  p95 {r.metrics['latency_ms']['p95']} ms"
+            )
 
 
 @eval_app.command("compare")
@@ -1313,15 +1435,20 @@ def eval_compare(
     with open_library() as lib:
         try:
             if before is None or after is None:
-                found = evals.runs(lib.conn)
+                every = evals.runs(lib.conn)
+                # the newest run, and the one before it that measured the same thing
+                found = [r for r in every if r.benchmark == every[-1].benchmark] if every else []
                 if len(found) < 2:
-                    fail("need two runs to compare")
+                    fail("need two runs of the same kind to compare")
                 a, b = found[-2], found[-1]
             else:
                 a, b = evals.get_run(lib.conn, before), evals.get_run(lib.conn, after)
         except evals.EvalError as exc:
             fail(str(exc))
-    diff = evals.compare(a, b)
+    if a.benchmark != b.benchmark:
+        fail(f"{a.id} measured {a.benchmark} and {b.id} measured {b.benchmark}: not comparable")
+    answers_run = a.benchmark == "answers"
+    diff = answer_eval.compare(a, b) if answers_run else evals.compare(a, b)
     typer.echo(f"before {a.id}  ({display(a.started_at)})")
     typer.echo(f"after  {b.id}  ({display(b.started_at)})")
     for warning in diff.warnings:
@@ -1342,9 +1469,10 @@ def eval_compare(
             if paired["p"] < evals.SIGNIFICANT
             else f"could be chance; keep a change only if p < {evals.SIGNIFICANT} on the holdout"
         )
+        name, key = ("score", "score") if answers_run else ("MRR", "mrr")
         typer.echo(
-            f"MRR on the {paired['questions']} questions both runs asked:"
-            f" {paired['mrr_before']:.3f} -> {paired['mrr_after']:.3f},"
+            f"{name} on the {paired['questions']} questions both runs asked:"
+            f" {paired[key + '_before']:.3f} -> {paired[key + '_after']:.3f},"
             f" p = {paired['p']:.3f} ({verdict})"
         )
 
