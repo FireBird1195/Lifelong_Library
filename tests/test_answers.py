@@ -80,6 +80,21 @@ def test_a_quotation_of_several_sentences_is_one_sentence():
     ]
 
 
+def test_quoting_style_is_not_a_misquote():
+    quotes = [quote(1, 'He said "I can do whatever I want today." It is tempting to agree.')]
+    _, sentences = answers.check(
+        '"I can do whatever I want today," he says [Q1]. '
+        "The goal: \"to say 'I can do whatever I want'\" [Q1].",
+        quotes,
+    )
+    assert [s.problem for s in sentences] == [
+        "",
+        "the quoted words \"to say 'I can do whatever I want'\" are not in the source",
+    ]
+    _, sentences = answers.check("He said \"'I can do whatever I want today.'\" [Q1].", quotes)
+    assert sentences[0].problem == ""
+
+
 def test_not_covered_after_an_answer_is_not_a_sentence():
     quotes = [quote(1, "Name a number first and anchor high, then stay quiet.")]
     abstained, sentences = answers.check("Anchor high [Q1]. NOT COVERED", quotes)

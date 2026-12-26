@@ -156,7 +156,10 @@ def prompt_for(question: str, quotes: list[Quote]) -> str:
 
 
 def _plain(text: str) -> str:
-    text = text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    """Lower case, single spaces, and one kind of quotation mark: a quotation inside a
+    quotation may use single marks where the book uses double ones."""
+    for curly in '’‘“”"':
+        text = text.replace(curly, "'")
     return " ".join(text.lower().split())
 
 
@@ -200,7 +203,8 @@ def check(reply_text: str, quotes: list[Quote]) -> tuple[bool, list[Sentence]]:
         else:
             sources = " ".join(_plain(by_number[n].text) for n in set(cites))
             for quoted in _QUOTED.findall(words):
-                if _plain(quoted) not in sources:
+                # A comma or full stop closing a quotation is the writer's, not the author's.
+                if _plain(quoted).rstrip(" ,.;:!?") not in sources:
                     problem = f'the quoted words "{quoted}" are not in the source'
                     break
         if words or cites:
