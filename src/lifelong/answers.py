@@ -150,11 +150,13 @@ class Answer:
         age = _age(years[-1], now_year)
         unknown = any(_year(q) is None for q in self.cited)
         if age >= catalogue.AGE_WORTH_SAYING and not unknown:
-            newest = "is" if len(years) == 1 else "newest source is"
-            what = "This answer's source" if len(self.cited) == 1 else "This answer's"
+            # Count works, not pages: two pages of one book are one source.
+            works = {q.hit.work_id for q in self.cited}
+            which = "source is" if len(works) == 1 else "newest source is"
+            # Neutral words: an old letter or diary is not advice that went out of date.
             return (
-                f"{what} {newest} from {years[-1]}, {age} years ago. Advice may have"
-                " changed since: check that it is still current before you rely on it."
+                f"This answer's {which} from {years[-1]}, {age} years ago. If it gives"
+                " advice, check that the advice is still current."
             )
         return ""
 
@@ -169,10 +171,11 @@ class Answer:
             return sentence.text
         if max(known) - max(cited) < catalogue.AGE_WORTH_SAYING:
             return sentence.text
+        # "From", not "says": the sentence is the model's words about the source.
         if len(set(sentence.cites)) == 1:
             title = next(q.hit.title for q in self.quotes if q.number == sentence.cites[0])
-            return f"{title} ({cited[0]}) says: {sentence.text}"
-        return f"Sources from {max(cited)} or earlier say: {sentence.text}"
+            return f"From {title} ({cited[0]}): {sentence.text}"
+        return f"From sources of {max(cited)} or earlier: {sentence.text}"
 
 
 def _year(quote: Quote | None) -> int | None:
