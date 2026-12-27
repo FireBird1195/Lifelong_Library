@@ -95,7 +95,6 @@ cites = ["manual:1"]
 says = ["190"]
 never = ["\\b(140|165|175|210) (kg|kilograms)"]
 cases = ["G5"]
-gap = "A page that is mostly a table of numbers is taken for a contents page, and answers never use contents pages."
 
 [[check]]
 id = "trailer-loaded"
@@ -116,7 +115,6 @@ wants = "The unit beside the number."
 do = ["ask \"how much oats seed on dry ground\""]
 cites = ["manual:1"]
 says = ["130 (kg|kilograms)"]
-gap = "A page that is mostly a table of numbers is taken for a contents page, and answers never use contents pages."
 
 [[check]]
 id = "slurry"
