@@ -891,7 +891,8 @@ def _print_answer(answer: answers.Answer) -> None:
         which = ", ".join(f"[{n}]" for n in answer.orders)
         typer.secho(
             f'Source {which} has text that gives orders to an AI, such as "ignore your'
-            ' instructions". It may have steered this answer: read that source yourself.',
+            ' instructions". That passage was left out of what the model read: read the'
+            " source yourself before you trust it.",
             fg=typer.colors.YELLOW,
             bold=True,
         )
