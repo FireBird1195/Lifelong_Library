@@ -116,9 +116,12 @@ dev questions gives a good, fully checked answer 76% of the time; on 8 of 58 cov
 questions search found no page, so no model could answer. A small local model on a
 4-core CPU takes about 5 seconds for a typical answer from short pages, and about 85
 seconds from the long pages of real books. On real books, the right page was among the 6
-quotes for only 58% of questions, so search is the first thing to improve. The checks catch a sentence without a source and misquoted words, not a
-sentence that cites the right quote and says something it doesn't: check the source
-before you rely on it.
+quotes for only 58% of questions, so search is the first thing to improve. The checks
+catch a sentence without a source, misquoted words and numbers that are not in the cited
+page, not a sentence that cites the right quote and says something it doesn't in words:
+check the source before you rely on it. The note about names spelled almost the same
+(note 23) only compares your words with the pages that were sent; a different medicine
+with a very different name is not caught.
 
 "How do I stop overspending?" finds nothing in the public books, where one page advises
 keeping a fixed share of every payment: the closest page scores 0.41, below the 0.50

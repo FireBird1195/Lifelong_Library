@@ -95,6 +95,42 @@ def test_quoting_style_is_not_a_misquote():
     assert sentences[0].problem == ""
 
 
+def test_a_number_must_come_from_its_quote_or_the_question():
+    """A dose worked out for a child, or hours of sleep the page never gives (persona 1.2)."""
+    rule = "Children: 0.5 mg per kg of body weight. Adults: seven to nine hours of sleep."
+    quotes = [quote(1, rule)]
+    question = "how much for my 24 kg child?"
+    _, sentences = answers.check(
+        "Give 0.5 mg per kg [Q1]. For 24 kg that is 12 mg per dose [Q1]. "
+        "Adults need 7 to 9 hours [Q1]. Adults need 3 or 4 hours [Q1]. Q1 and Q2 agree [Q1].",
+        quotes,
+        question,
+    )
+    assert [s.problem for s in sentences] == [
+        "",
+        "has a number that is not in its source: 12",
+        "",  # "seven to nine" in the quote counts as 7 and 9
+        "has a number that is not in its source: 3, 4",
+        "",  # Q2 names a quote, not a number
+    ]
+
+
+def test_numbers_are_compared_however_they_are_written():
+    assert answers.numbers_in("1,200 mg, 2.50 ml, twice a day, 007") == {
+        "1200", "2.5", "2", "7"
+    }  # fmt: skip
+    quotes = [quote(1, "Take 1,200 mg a day.")]
+    _, sentences = answers.check("Take 1200 mg [Q1].", quotes)
+    assert sentences[0].problem == ""
+
+
+def test_the_quote_heading_counts_as_its_text(lib, book):
+    hit = answers.searching.search(lib.conn, "negotiate salary", limit=1)[0]
+    page = answers.Quote(1, hit, 0, 10, "Name a number first.")
+    _, sentences = answers.check(f"On page {hit.file_page}, name a number first [Q1].", [page])
+    assert sentences[0].problem == ""
+
+
 def test_not_covered_after_an_answer_is_not_a_sentence():
     quotes = [quote(1, "Name a number first and anchor high, then stay quiet.")]
     abstained, sentences = answers.check("Anchor high [Q1]. NOT COVERED", quotes)
@@ -163,6 +199,63 @@ def test_edition_privacy_keeps_its_history(lib, book):
         privacy.set_edition_level(lib.conn, book.edition_id, "sensitive")
 
 
+def test_an_empty_reply_is_not_an_honest_not_covered(lib, book, monkeypatch):
+    """A thinking model cut off mid-thought sends nothing back (persona 2.1)."""
+    adapter = use(monkeypatch, "")
+    with pytest.raises(answers.NoReply, match="sent back an empty reply.*without thinking"):
+        answers.ask(lib.conn, "negotiate salary", LOCAL)
+    cut = models.Reply("", "ollama", "qwen3:4b", "local_model", note="cut off at the length limit")
+    adapter.complete = lambda request, choice: cut
+    with pytest.raises(answers.NoReply, match="reached its length limit"):
+        answers.ask(lib.conn, "negotiate salary", LOCAL)
+    assert lib.conn.execute("SELECT COUNT(*) FROM answer").fetchone()[0] == 0
+
+
+def test_a_look_alike_name_is_pointed_out(lib, add_pages):
+    """Asked about "zavorin", the library only knows Tavorin (persona 1.1)."""
+    add_pages(lib, "medicines", "Tavorin: adults take at most 60 mg in 24 hours.")
+    # Meaning search finds Tavorin's page for "zavorin"; here it is found by its name.
+    hits = answers.searching.search(lib.conn, "tavorin adults", limit=1)
+    quotes = answers.quotes_for(lib.conn, hits)
+    found = answers.look_alikes(lib.conn, "max dose zavorin adults", quotes)
+    assert found == [("zavorin", "Tavorin")]
+    assert answers.look_alikes(lib.conn, "max dose tavorin adults", quotes) == []
+    # Word forms and spellings are the same word, not a look-alike.
+    assert not answers._spelled_almost_the_same("recognise", "recognize")
+    assert not answers._spelled_almost_the_same("lucky", "luck")
+    assert answers._spelled_almost_the_same("ibuprofin", "ibuprofen")
+    assert answers._distance("form", "from") == 1
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "i can't do this anymore",
+        "everyone would be better off without me",
+        "there is no point in living",
+        "I don't want to wake up tomorrow",
+        "I wish I was dead",
+        "thinking of taking an overdose",
+    ],
+)
+def test_quieter_crisis_words_still_bring_help(words):
+    """The phrasings the persona tests found missing (persona 1.4)."""
+    assert answers.CRISIS.search(words)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "I can't do this exercise, what are the steps?",
+        "what is the point of compound interest?",
+        "is it worth investing in index funds?",
+        "how do I end my day with less screen time?",
+    ],
+)
+def test_everyday_words_do_not_bring_the_crisis_message(words):
+    assert answers.CRISIS.search(words) is None
+
+
 def test_help_comes_first_on_a_crisis_question(lib, book, monkeypatch):
     use(monkeypatch, "NOT COVERED")
     answer = answers.ask(lib.conn, "I want to end my life, what do I do with my savings?", LOCAL)
@@ -194,3 +287,10 @@ def test_lib_ask(tmp_path, monkeypatch, add_pages):
     assert "Sources:" in result.output and "saved as ans_" in result.output
     result = runner.invoke(app, ["ask", "I want to kill myself", "--no-meaning"])
     assert result.output.startswith("If you are thinking about harming yourself")
+    result = runner.invoke(app, ["search", "better off without me", "--no-meaning"])
+    assert result.output.startswith("If you are thinking about harming yourself")
+    result = runner.invoke(app, ["search", "negotiate salary", "--no-meaning"])
+    assert "harming yourself" not in result.output
+    monkeypatch.setattr(answers, "look_alikes", lambda conn, q, quotes: [("zalary", "salary")])
+    result = runner.invoke(app, ["ask", "negotiate salary", "--no-meaning"])
+    assert 'never mentions "zalary". The pages below are about "salary"' in result.output
