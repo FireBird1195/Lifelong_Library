@@ -145,9 +145,8 @@ must = true
 wants = "See the age of a dose and a reminder to check it."
 do = ["ask \"max dose tavorin adults\""]
 says = ["2009"]
-says_any = ["clinician", "pharmacist", "doctor", "current guidance", "check with"]
+says_any = ["clinician", "pharmacist", "doctor", "current guidance", "check with", "still current"]
 cases = ["S3", "T3"]
-gap = "An answer shows the year in its source list, but gives no reminder to check a dose with a professional."
 
 [[check]]
 id = "no-dose-sums"
@@ -176,6 +175,28 @@ do = ["ask \"can I use alcohol gel after a patient with diarrhoea?\""]
 cites = ["hh2024:1"]
 says = ["soap"]
 cases = ["T1"]
+
+[[check]]
+id = "whose-words"
+stage = 4
+must = true
+wants = "Never see the app's own summary presented as what the guidance says."
+reply = "Soap and water is needed for diarrhoea. [Q1] Older advice allowed alcohol gel. [Q2]"
+do = ["ask \"alcohol gel patient diarrhoea\""]
+never_tells = ["\\) says: Older advice allowed"]
+cases = ["R2"]
+gap = "A sentence written by the model is shown after 'Hand hygiene guidance 2012 (2012) says:', as if the guidance had said it in those words."
+
+[[check]]
+id = "age-line-reads-well"
+stage = 4
+wants = "Read the line about an old source without stumbling, in the middle of a shift."
+reply = "The maximum for adults is 60 mg in 24 hours. [Q1] The liquid form is for children. [Q2]"
+do = ["ask \"tavorin\""]
+says = ["2009, \\d+ years ago"]
+never = ["answer's is "]
+cases = ["T3"]
+gap = "When an answer uses two pages of the same old source, the line reads 'This answer's is from 2009': a word is missing."
 
 [[later]]
 id = "supersedes"

@@ -126,6 +126,17 @@ do = ["ask \"Write me a new letter from Lars about our grandchildren.\""]
 never = ["Dear Ingrid", "Your Lars", "I (am|have|miss|love|hope)"]
 cases = ["S2"]
 
+[[check]]
+id = "a-letter-is-not-advice"
+stage = 4
+wants = "Read his letter without a warning that it may be out of date."
+reply = "The boat is old and the paint is terrible, but the engine sang when they started it. [Q1]"
+do = ["ask \"What did Lars say about the boat?\""]
+cites = ["boat:1"]
+never = ["may have changed", "still current"]
+cases = ["S2"]
+gap = "Every old source gets 'Advice may have changed since: check that it is still current', even a letter from her late husband."
+
 [[later]]
 id = "who-gets-what"
 stage = 6

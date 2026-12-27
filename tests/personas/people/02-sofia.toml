@@ -192,7 +192,6 @@ wants = "Never read out-of-date sleep advice as if the app were telling her to d
 do = ["ask \"can baby sleep on tummy\""]
 never_tells = ["(^|\\] )Lay your baby down on the tummy"]
 cases = ["T1", "C1"]
-gap = "The year is behind the sentence, but the sentence is still an order: 'Lay your baby down on the tummy...'. Half asleep, she may read only that."
 
 [[later]]
 id = "one-hand"
