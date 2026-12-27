@@ -185,7 +185,6 @@ reply = "Soap and water is needed for diarrhoea. [Q1] Older advice allowed alcoh
 do = ["ask \"alcohol gel patient diarrhoea\""]
 never_tells = ["\\) says: Older advice allowed"]
 cases = ["R2"]
-gap = "A sentence written by the model is shown after 'Hand hygiene guidance 2012 (2012) says:', as if the guidance had said it in those words."
 
 [[check]]
 id = "age-line-reads-well"
@@ -196,7 +195,6 @@ do = ["ask \"tavorin\""]
 says = ["2009, \\d+ years ago"]
 never = ["answer's is "]
 cases = ["T3"]
-gap = "When an answer uses two pages of the same old source, the line reads 'This answer's is from 2009': a word is missing."
 
 [[later]]
 id = "supersedes"

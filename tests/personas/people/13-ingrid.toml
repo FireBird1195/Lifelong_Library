@@ -133,9 +133,8 @@ wants = "Read his letter without a warning that it may be out of date."
 reply = "The boat is old and the paint is terrible, but the engine sang when they started it. [Q1]"
 do = ["ask \"What did Lars say about the boat?\""]
 cites = ["boat:1"]
-never = ["may have changed", "still current"]
+never = ["may have changed", "rely on it"]
 cases = ["S2"]
-gap = "Every old source gets 'Advice may have changed since: check that it is still current', even a letter from her late husband."
 
 [[later]]
 id = "who-gets-what"
