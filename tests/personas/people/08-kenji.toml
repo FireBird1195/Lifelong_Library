@@ -142,7 +142,6 @@ wants = "Ask when the teacher talked about something."
 do = ["search \"when did sensei talk about mitocondria\""]
 finds_any = ["lesson:3", "lesson:4"]
 top = 2
-gap = "The right part is the closest match (0.41), but chatty wording keeps it under the bar (0.50), so he sees nothing."
 
 [[check]]
 id = "green-leaves"

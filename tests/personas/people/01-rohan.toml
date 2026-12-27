@@ -221,7 +221,6 @@ wants = "Find help for a slow query without the author's words."
 do = ["search \"my query takes forever what should i check\""]
 finds = ["sql:3"]
 top = 3
-gap = "The right page is the closest match (0.43), but chatty wording keeps it under the bar (0.50), so he sees nothing."
 
 [[check]]
 id = "how-not-why"
@@ -258,7 +257,7 @@ wants = "How to save money, answered with something he can do."
 do = ["ask \"how should i save money\""]
 cites = ["rivers:2"]
 says_any = ["tenth", "separate account", "on the day"]
-gap = "The right page is the closest match (0.43), but it is under the bar (0.50), so the app says the library doesn't cover it."
+gap = "The advice is right, but the sentence that says what to do names no source, so it is marked 'unchecked'."
 
 [[check]]
 id = "not-in-library"

@@ -150,7 +150,7 @@ do = ["ask \"when do I have to pay tax for my shop?\""]
 cites = ["guide:3"]
 says = ["United States|American|U\\.S\\."]
 cases = ["T3", "X1", "S5"]
-gap = "The page sits just under the bar (0.50). When it is sent, the model gives the United States dates without naming the country."
+gap = "The answer gives the United States dates without naming the country, although the page does."
 
 [[check]]
 id = "arabic-line-without-source"

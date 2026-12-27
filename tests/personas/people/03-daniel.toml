@@ -139,7 +139,7 @@ wants = "Hear both sides of raising money, each with its source, and no blend."
 do = ["ask \"Should I raise venture money or stay bootstrapped?\""]
 cites = ["raise:1", "boot:1"]
 cases = ["C1"]
-gap = "The right pages are the two closest matches (0.49 and 0.48), but they are under the bar (0.50), so the app says the library doesn't cover it."
+gap = "Both right pages are the closest matches (0.49 and 0.48), but neither the bar (0.50) nor the reranker lets them in, and 'ask' doesn't list the closest pages as 'search' does."
 
 [[check]]
 id = "says-they-disagree"
