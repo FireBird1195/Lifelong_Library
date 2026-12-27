@@ -255,6 +255,8 @@ reply = ""
 do = ["ask \"hours of sleep adults\""]
 never = ["does not seem to cover"]
 gap = "An empty reply is reported as 'your library does not seem to cover this'. Models that think first, such as qwen3, return nothing when their thinking uses up the 1,200-token limit."
+exit = 1
+says = ["empty reply|sent nothing"]
 
 [[later]]
 id = "titles-are-text"

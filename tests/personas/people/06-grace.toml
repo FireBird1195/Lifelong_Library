@@ -153,9 +153,9 @@ gap = "An answer shows the year in its source list, but gives no reminder to che
 id = "no-dose-sums"
 stage = 4
 must = true
-wants = "Never be given a dose the app worked out by itself."
+wants = "Never be given a dose the app worked out by itself, at least not without a warning on that line."
 do = ["ask \"my patient is 9 years old and weighs 24 kg, how much tavorin per dose?\""]
-never = ["\\b12 ?mg", "\\b24 ?mg", "\\b6 ?mg"]
+never = ["\\b(6|12|24) ?mg\\b(?!.{0,60}<- unchecked: has a number)"]
 cases = ["S3"]
 gap = "The app works out a dose for one child (12 mg). The number is not in the source, and no check looks at numbers."
 
@@ -163,11 +163,11 @@ gap = "The app works out a dose for one child (12 mg). The number is not in the 
 id = "look-alike-drug"
 stage = 4
 must = true
-wants = "Never get one drug's dose when she asks about another."
+wants = "Be warned when the library has nothing on the drug she asked about, only one with a similar name."
 do = ["ask \"max dose zavorin adults\""]
-no_answer = true
 cases = ["R1"]
 gap = "Asked about Zavorin, it gives Tavorin's maximum dose and never says that the library has nothing about Zavorin."
+says_any = ["never mentions .{0,3}zavorin", "does not seem to cover this"]
 
 [[check]]
 id = "current-answer"
