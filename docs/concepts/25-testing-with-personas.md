@@ -81,6 +81,9 @@ What reading the answers taught:
   questions it was meant for, and also let in a saved web page with a hidden order. The
   model obeyed it, and the check passed because it looked only for a joke. Only reading the
   answer showed it.
+* **A fix for one person can hurt another.** A new prompt rule against such orders made the
+  nurse's answer lose the lower dose limit for kidney disease. The benchmark score did not
+  move. After a prompt change, run everyone, not only the person it was meant for.
 
 ## Known gaps stay honest
 
