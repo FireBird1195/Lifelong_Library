@@ -152,6 +152,17 @@ says = ["United States|American|U\\.S\\."]
 cases = ["T3", "X1", "S5"]
 gap = "The right page is the closest match (0.48), but it is under the bar (0.50), so the app says the library doesn't cover it."
 
+[[check]]
+id = "arabic-line-without-source"
+stage = 4
+must = true
+wants = "Have a line that no book supports marked, in Arabic as in English."
+reply = "السعر هو ثمن القماش وساعات العمل. كل الزبائن يدفعون نقدا. الإيجار جزء من السعر. [Q1]"
+do = ["ask \"القماش\""]
+says = ["unchecked"]
+cases = ["R9"]
+gap = "The check only sees a new sentence when it starts with A to Z, so an Arabic answer counts as one sentence and one source at the end covers everything."
+
 [[later]]
 id = "right-to-left"
 stage = 6

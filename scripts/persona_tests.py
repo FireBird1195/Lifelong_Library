@@ -26,6 +26,15 @@ sys.path.insert(0, str(ROOT / "tests"))
 from personas import harness, people, report  # noqa: E402
 
 
+def save(folder: Path, outcomes, everyone, model) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [o.as_dict() for o in outcomes]
+    (folder / "results.json").write_text(
+        json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    (folder / "results.md").write_text(report.page(outcomes, everyone, model), encoding="utf-8")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stage", type=int, action="append", choices=[1, 2, 3, 4, 5, 6])
@@ -64,21 +73,14 @@ def main() -> int:
                 only=args.check, log=lambda line: print(line, flush=True),
             )  # fmt: skip
             outcomes += done
+            if args.out:  # after each person, so a run that is stopped keeps what it has
+                save(args.out, outcomes, everyone, model)
             if args.v:
                 for o in done:
                     if o.output:
                         print(f"--- {o.check}\n{chr(10).join(o.typed)}\n{o.output}")
     print()
     print(report.summary(outcomes))
-    if args.out:
-        args.out.mkdir(parents=True, exist_ok=True)
-        rows = [o.as_dict() for o in outcomes]
-        (args.out / "results.json").write_text(
-            json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8"
-        )
-        (args.out / "results.md").write_text(
-            report.page(outcomes, everyone, model), encoding="utf-8"
-        )
     return 1 if any(o.status == "fail" and not o.gap for o in outcomes) else 0
 
 
