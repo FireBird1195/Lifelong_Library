@@ -901,9 +901,11 @@ def _print_answer(answer: answers.Answer) -> None:
     )
     if reply.note:
         typer.echo(f"note: {reply.note}")
+    if note := answer.age_note():
+        typer.secho(note, fg=typer.colors.YELLOW)
     typer.echo()
     for sentence in answer.sentences:
-        cites = "".join(f"[{n}]" for n in sentence.cites)
+        cites = "".join(f"[{answer.citation(n)}]" for n in sentence.cites)
         line = f"{sentence.text} {cites}".strip()
         if sentence.problem:
             typer.secho(f"{line}  <- unchecked: {sentence.problem}", fg=typer.colors.YELLOW)

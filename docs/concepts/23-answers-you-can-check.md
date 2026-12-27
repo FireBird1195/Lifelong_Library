@@ -60,6 +60,26 @@ second judgement of whether the quote supports the claim, and whether that helps
 measured, not assumed. The answer benchmark (note 24) is how: questions with known
 answers, abstention questions, and conflicts, scored for every model the same way.
 
+## Old advice shows its year
+
+Advice changes. A 2003 baby book says to lay a baby on the tummy to sleep; a 2022 hospital
+leaflet says always on the back. An answer that quotes the old book in a plain sentence
+reads as today's advice. So when a cited source is 10 or more years old, its year stands
+beside the citation, and when the cited sources are 10 or more years apart, a line above
+the answer says so:
+
+```text
+These sources are from 2003 and 2022. Advice can change in 19 years: read each sentence
+with its source's year.
+
+Lay your baby down on the tummy to sleep. [2, 2003]
+Put your baby on the back for every sleep. [1]
+```
+
+This is done by the library, not asked of the model, so it works the same with every
+model. It doesn't say which source is right: the library shows both, with their years,
+and you decide (decision 0008). A year you haven't given and the app guessed shows a `?`.
+
 ## Names spelled almost the same
 
 Meaning search finds the page closest to your question, even when your question names
