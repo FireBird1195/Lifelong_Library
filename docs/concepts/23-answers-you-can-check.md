@@ -67,19 +67,21 @@ leaflet says always on the back. An answer that quotes the old book in a plain s
 reads as today's advice, and someone half asleep may read only that line. So when a cited
 source is 10 or more years old, its year stands beside the citation. When the cited
 sources are 10 or more years apart, a line above the answer says so, and a sentence that
-cites only the older ones says whose words they are:
+cites only the older ones says where it comes from. It says "From", not "says",
+because the sentence is the model's words about the source, not a quote:
 
 ```text
 These sources are from 2003 and 2022. Advice can change in 19 years: read each sentence
 with its source's year.
 
-The Settled Baby (2003) says: Lay your baby down on the tummy to sleep. [2, 2003]
+From The Settled Baby (2003): Lay your baby down on the tummy to sleep. [2, 2003]
 Put your baby on the back for every sleep. [1]
 ```
 
 When every cited source is 10 or more years old, there is nothing newer to compare, so the
-line says that instead: "This answer's source is from 2009, 17 years ago. Advice may have
-changed since: check that it is still current before you rely on it."
+line says that instead, in words that suit an old letter as well as old advice: "This
+answer's source is from 2009, 17 years ago. If it gives advice, check that the advice is
+still current." Two pages of one book count as one source.
 
 This is done by the library, not asked of the model, so it works the same with every
 model. It doesn't say which source is right: the library shows both, with their years,
