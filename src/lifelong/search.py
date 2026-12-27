@@ -27,7 +27,9 @@ from . import db as dbmod
 from .clock import utc_now
 from .parsers import describe_location, unit_name
 
-CHUNKER = "lines-v5"  # v2: copyright, contents; v3: garbled; v4: text hashes; v5: index, notes
+CHUNKER = "lines-v6"  # v2: copyright, contents; v3: garbled; v4: text hashes; v5: index,
+# notes; v6: tables are not contents pages. Vectors are kept by text hash, so a new version
+# re-indexes the words only.
 
 TARGET_CHARS = 600  # roughly a paragraph or two
 SNIPPET_CHARS = 220
@@ -145,6 +147,17 @@ COPYRIGHT_MARKS = (
 CONTENTS_LINE = re.compile(r"(\.{3,}|…|\s{2,}|\t)\s*\d{1,4}\s*$")
 # An index or endnote line ends in page numbers: "Prado, Angel, 136–38" or "... 1999), 1."
 REFERENCE_LINE = re.compile(r"[,\s]\d{1,4}(?:\s*[–-]\s*\d{1,4})?(?:n\d*)?\.?\s*$")
+# A table row also ends in numbers, but names its row first: "Barley: 140, 165, 190".
+_VALUE = r"\d+(?:[.,]\d+)?%?"
+TABLE_ROW = re.compile(rf"^\s*[^\d:]{{1,40}}:\s*{_VALUE}(?:\s*[,;\s]\s*{_VALUE})+\s*$")
+
+
+def _caption(line: str) -> bool:
+    """A table or figure's caption; "Table 4. Seed rates ..... 45" in a list of tables is
+    a contents line instead."""
+    return bool(regions.LABEL.match(line)) and not (
+        CONTENTS_LINE.search(line) or REFERENCE_LINE.search(line)
+    )
 
 
 def is_front_matter(page: str) -> bool:
@@ -154,16 +167,20 @@ def is_front_matter(page: str) -> bool:
     searches without saying anything: an index lists "salary negotiation, 134" and outranks
     the page that teaches it. They are only ranked lower, never hidden. The rule is
     deliberately narrow: a copyright page needs two different publishing marks, and the
-    others need most of their lines to end in page numbers.
+    others need most of their lines to end in page numbers. A page with a table caption
+    ("Table 4. Seed rate") or rows like "Barley: 140, 165, 190" is a table, not an index:
+    `lib ask` leaves front matter out, so a table taken for one is never answered from.
     """
     lowered = page.lower()
     if sum(mark in lowered for mark in COPYRIGHT_MARKS) >= 2:
         return True
     lines = [line for line in page.splitlines() if line.strip()]
-    if len(lines) < 5:
+    if len(lines) < 5 or any(_caption(line) for line in lines):
         return False
     numbered = sum(bool(CONTENTS_LINE.search(line)) for line in lines)
-    referenced = sum(bool(REFERENCE_LINE.search(line)) for line in lines)
+    referenced = sum(
+        bool(REFERENCE_LINE.search(line)) and not TABLE_ROW.search(line) for line in lines
+    )
     return max(numbered, referenced) >= 0.5 * len(lines)
 
 
