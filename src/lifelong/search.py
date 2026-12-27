@@ -68,6 +68,8 @@ class Hit:
     meaning_only: bool = False  # found by meaning search; none of your words is here
     similarity: float | None = None  # closeness in meaning, 0 to 1, if meaning search ran
     same_case: bool = False  # the exact match has your capitals too (EXPLAIN, not explain)
+    rerank: float | None = None  # the reranker's score, 0 to 1, if it read this page
+    weak: bool = False  # close, but not close enough to count: shown only if asked for
 
     @property
     def source(self) -> str:
@@ -409,11 +411,17 @@ def search(
     limit: int = 10,
     exact_only: bool = False,
     embedder=None,
+    include_weak: bool = False,
 ) -> list[Hit]:
     """Find passages for ``query``. Exact-spelling hits first, then BM25 order.
 
     With an ``embedder`` (see meaning.py), passages close in meaning join in, and the
-    order below the exact hits comes from fusing both rankings (``_fuse``).
+    order below the exact hits comes from fusing both rankings (``_fuse``). An embedder
+    with a ``reranker`` also rescues pages just under the closeness cut-off.
+
+    ``include_weak`` adds, after the real results and marked ``weak``, the pages that were
+    close but did not count, closest first: what an app can show as "the closest pages"
+    when nothing else is found. Answers never use them.
     """
     match = fts_query(query)
     sync(conn)
@@ -470,23 +478,28 @@ def search(
 
     exact_pages = {h.block_id for h in exact_hits}
     word_hits = [h for h in word_hits if h.block_id not in exact_pages]
+    weak: list[Hit] = []
     if embedder is not None and not exact_only:
-        exact_hits, word_hits = _fuse(conn, query, embedder, exact_hits, word_hits)
+        exact_hits, word_hits, weak = _fuse(conn, query, embedder, exact_hits, word_hits)
     exact_hits.sort(key=lambda h: not h.same_case)  # stable: otherwise BM25 or fused order
     # The real text first, then copyright and contents pages; within each, exact spellings
     # (with your capitals first) before words only; and BM25 (or fused) order within that
     # (Python's sort keeps the order of equal keys).
     hits = _regions_before_their_page(sorted(exact_hits + word_hits, key=lambda h: h.front_matter))
+    hits = hits[:limit]
+    if include_weak:
+        weak.sort(key=lambda h: -(h.similarity or 0))
+        hits += weak[: max(limit - len(hits), 0)]
     known: dict[str, catalogue.Dates] = {}
-    for hit in hits[:limit]:
+    for hit in hits:
         if hit.edition_id not in known:
             known[hit.edition_id] = catalogue.dates(conn, hit.work_id, hit.edition_id)
         hit.dates = known[hit.edition_id]
         _add_next_page(conn, hit)
         _add_mentions(conn, hit)
-    for i, hit in enumerate(hits[:limit], start=1):
+    for i, hit in enumerate(hits, start=1):
         hit.rank = i
-    return hits[:limit]
+    return hits
 
 
 # ---- combining keyword and meaning search ---------------------------------------------
@@ -494,6 +507,14 @@ def search(
 RRF_K = 60  # the usual constant: it damps the difference between ranks 1 and 2
 MEANING_CANDIDATES = 50
 MIN_SIMILARITY = 0.50  # a page found only by meaning must be at least this close
+# Just under that cut-off, a page can still be the answer, worded differently: in a small
+# library the right page is often the closest one at 0.43 to 0.49. Such a page counts only
+# if the reranker, reading the question and the page together, scores it at least
+# RESCUE_MIN. The rest are kept as weak matches for a caller that asks for them
+# (docs/decisions/0022-rescue-close-pages.md).
+RESCUE_FLOOR = 0.30
+RESCUE_MIN = 0.05
+RESCUE_CANDIDATES = 20  # the closest pages under the cut-off that the reranker reads
 
 
 def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit]):
@@ -508,7 +529,7 @@ def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit
 
     near = meaning.nearest(conn, embedder.query(query), embedder.name, MEANING_CANDIDATES)
     if not near:
-        return exact_hits, word_hits
+        return exact_hits, word_hits, []
     keyword_rank = {h.block_id: i for i, h in enumerate(exact_hits + word_hits, start=1)}
     similarity = dict(near)
     ids = ",".join(str(pid) for pid, _ in near)
@@ -538,38 +559,50 @@ def _fuse(conn, query: str, embedder, exact_hits: list[Hit], word_hits: list[Hit
             score += 1 / (RRF_K + meaning_rank[block_id])
         return score
 
-    added = []
-    for block_id, row in best.items():
-        if block_id in keyword_rank or similarity[row["id"]] < MIN_SIMILARITY:
-            continue
-        added.append(
-            Hit(
-                rank=0,
-                exact=False,
-                score=0.0,
-                work_id=row["work_id"],
-                title=row["title"],
-                edition_id=row["edition_id"],
-                edition_label=row["edition_label"],
-                file_page=row["file_page"],
-                printed_label=row["printed_label"],
-                block_id=block_id,
-                snippet=_snippet(row["text"], 0, 0),
-                quote=None,
-                front_matter=bool(row["front_matter"]),
-                matches=0,
-                low_quality=row["low_quality"],
-                block_kind=row["block_kind"],
-                end_cp=row["start_cp"] + len(row["text"]),
-                meaning_only=True,
-            )
+    def meaning_hit(block_id: int, row: dict) -> Hit:
+        return Hit(
+            rank=0,
+            exact=False,
+            score=0.0,
+            work_id=row["work_id"],
+            title=row["title"],
+            edition_id=row["edition_id"],
+            edition_label=row["edition_label"],
+            file_page=row["file_page"],
+            printed_label=row["printed_label"],
+            block_id=block_id,
+            snippet=_snippet(row["text"], 0, 0),
+            quote=None,
+            front_matter=bool(row["front_matter"]),
+            matches=0,
+            low_quality=row["low_quality"],
+            block_kind=row["block_kind"],
+            end_cp=row["start_cp"] + len(row["text"]),
+            meaning_only=True,
         )
-    for hit in exact_hits + word_hits + added:
+
+    added, under = [], []
+    for block_id, row in best.items():
+        if block_id in keyword_rank or similarity[row["id"]] < RESCUE_FLOOR:
+            continue
+        hit = meaning_hit(block_id, row)
+        (added if similarity[row["id"]] >= MIN_SIMILARITY else under).append(hit)
+    under = under[:RESCUE_CANDIDATES]  # closest first: ``best`` follows ``near``
+    reranker = getattr(embedder, "reranker", None)
+    if reranker is not None and under:
+        scores = reranker.scores(query, [best[h.block_id]["block_text"] for h in under])
+        for hit, score in zip(under, scores, strict=True):
+            hit.rerank = round(score, 4)
+        added += [h for h in under if h.rerank >= RESCUE_MIN]
+    weak = [h for h in under if h.rerank is None or h.rerank < RESCUE_MIN]
+    for hit in weak:
+        hit.weak = True
+    for hit in exact_hits + word_hits + added + weak:
         best_row = best.get(hit.block_id)
         if best_row is not None:
             hit.similarity = round(similarity[best_row["id"]], 4)
     order = lambda h: -fused(h.block_id)  # noqa: E731
-    return sorted(exact_hits, key=order), sorted(word_hits + added, key=order)
+    return sorted(exact_hits, key=order), sorted(word_hits + added, key=order), weak
 
 
 def _regions_before_their_page(hits: list[Hit]) -> list[Hit]:

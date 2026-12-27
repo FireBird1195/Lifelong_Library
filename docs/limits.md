@@ -102,6 +102,12 @@ books about 12 hours. With an NVIDIA GPU (`uv sync --extra gpu`) the same model 
 same vectors (decision 0019). Searching stays on the CPU, about 120 ms per search on that
 laptop. Indexing can stop and resume, and runs only for new text.
 
+**Pages just under the cut-off** are read by a small reranker, about 0.1 s more per search
+on a 4-core CPU (decision 0022). It goes by shared words more than by meaning: a right page
+worded very differently from your question can still be missed, and once it kept a wrong
+page that shared a word ("invested"). On the owner's books the misses that remain are
+pages ranked just below the six that `lib ask` reads; the rescue does not reach those.
+
 ## Answers
 
 `lib ask` is only as good as the pages search finds and the model that writes. Measured

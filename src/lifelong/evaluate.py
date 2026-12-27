@@ -414,9 +414,19 @@ def config(conn: sqlite3.Connection, embedder=None) -> dict:
             "min_similarity": searching.MIN_SIMILARITY,
             "rrf_k": searching.RRF_K,
         }
+        reranker = getattr(embedder, "reranker", None)
+        if reranker is not None:
+            meaning |= {
+                "reranker": reranker.name,
+                "rescue_floor": searching.RESCUE_FLOOR,
+                "rescue_min": searching.RESCUE_MIN,
+                "rescue_candidates": searching.RESCUE_CANDIDATES,
+            }
     return {
         **meaning,
-        "search": "fts5-bm25+literal" + ("+meaning-rrf" if embedder is not None else ""),
+        "search": "fts5-bm25+literal"
+        + ("+meaning-rrf" if embedder is not None else "")
+        + ("+rescue" if getattr(embedder, "reranker", None) is not None else ""),
         "chunker": searching.CHUNKER,
         "target_chars": searching.TARGET_CHARS,
         "candidates": searching.CANDIDATES,

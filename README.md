@@ -156,11 +156,14 @@ quoting. See `docs/concepts/12-results-you-can-trust.md`.
 Keyword search misses a page that says the same thing in other words. Meaning search runs
 a small model on your machine (about 2.4 GB, downloaded once; nothing you search leaves
 the computer). It is kept at full precision, so it gives the same results on any computer
-(`docs/decisions/0018-full-precision-meaning.md`):
+(`docs/decisions/0018-full-precision-meaning.md`). A second, smaller model (91 MB) reads
+the pages that come just under the closeness cut-off and keeps those that answer your
+question (`docs/decisions/0022-rescue-close-pages.md`). When nothing counts, search shows
+the closest pages and says they were not close enough:
 
 ```powershell
 uv sync --extra meaning                     # its optional parts
-uv run lib meaning setup                    # download the model and check every file
+uv run lib meaning setup                    # download both models and check every file
 uv run lib meaning index                    # embed every page; safe to stop and resume
 uv run lib meaning status                   # what is downloaded and indexed
 uv run lib search "how do I stop overspending"   # now finds pages in other words too
@@ -394,9 +397,11 @@ gap in the tests.
 3. **Meaning search** (done): local embeddings fused with keyword search; on 217 public
    questions, holdout MRR 0.51 to 0.78 (p = 0.001). Full precision since decision 0018,
    so the same library gives the same results on any computer, checked against a
-   reference vector before anything is written; the reranker was tried again on a GPU and
-   still did not help. With an NVIDIA GPU, indexing runs 25 times faster
-   (`docs/decisions/0019-gpu-and-reference-check.md`).
+   reference vector before anything is written. With an NVIDIA GPU, indexing runs 25 times
+   faster (`docs/decisions/0019-gpu-and-reference-check.md`). A small reranker rescues
+   pages just under the closeness cut-off; everyday questions on the public books found
+   their page more often (dev 0.82 to 0.86, p = 0.008), with no more false finds
+   (`docs/decisions/0022-rescue-close-pages.md`).
 4. **Answers with evidence** (done: one way to call any model, with the privacy gate
    first; `lib ask` with every sentence's citation checked; and the answer benchmark,
    which measured new answer rules: Qwen3 4B on the public dev questions, 0.66 to 0.76,

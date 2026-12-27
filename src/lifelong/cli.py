@@ -504,14 +504,26 @@ def search(
         try:
             wanted = max(limit, 50) if side_by_side else limit
             hits = searching.search(
-                lib.conn, query, limit=wanted, exact_only=exact, embedder=embedder
+                lib.conn,
+                query,
+                limit=wanted,
+                exact_only=exact,
+                embedder=embedder,
+                include_weak=True,
             )
         except searching.SearchError as exc:
             fail(str(exc))
+        closest = [h for h in hits if h.weak]
+        hits = [h for h in hits if not h.weak]
         if hits and side_by_side:
             _print_side_by_side(lib, hits)
             return
     if not hits:
+        if closest:  # say why nothing counts, and what came nearest
+            typer.echo("No page is close enough to your question to count. The closest were:")
+            for hit in closest[:3]:
+                typer.echo(f"  {hit.source}, {hit.location}  (closeness {hit.similarity:.2f})")
+            return
         typer.echo("No matches." + ("" if exact else " Check the spelling, or try fewer words."))
         return
     works = len({h.work_id for h in hits})
@@ -522,6 +534,8 @@ def search(
             tag = "exact"
         elif hit.meaning_only:
             tag = f"similar meaning ({hit.similarity:.2f}), none of your words"
+            if hit.rerank is not None:
+                tag += f"; just under the cut-off, kept by the reranker ({hit.rerank:.2f})"
         else:
             tag = "words only, not this exact spelling"
         if hit.matches > 1:
@@ -628,18 +642,20 @@ def _embedder(lib: Library, wanted: bool | None):
         if wanted:
             fail(str(exc))
         return None
+    embedder.reranker = meaning.open_reranker(lib.home)  # None until lib meaning setup
     return embedder
 
 
 @meaning_app.command("setup")
 def meaning_setup() -> None:
-    """Download the meaning model (about 2.4 GB, once) and check every file.
+    """Download the meaning model and its reranker (about 2.5 GB, once), checking every file.
 
     Interrupted? Run it again: it carries on where it stopped.
     """
     with open_library() as lib:
         try:
             folder = meaning.download(lib.home, progress=typer.echo)
+            meaning.download(lib.home, meaning.RERANKER, progress=typer.echo)
             cosine = meaning.Embedder(folder, device="cpu").check()
         except meaning.MeaningUnavailable as exc:
             fail(str(exc))
@@ -699,6 +715,10 @@ def meaning_status() -> None:
             return
         done, total = meaning.coverage(lib.conn, meaning.DEFAULT_MODEL.name)
     typer.echo(f"model: {meaning.DEFAULT_MODEL.name} in {folder}")
+    if meaning.missing_files(meaning.model_dir(lib.home, meaning.RERANKER), meaning.RERANKER):
+        typer.echo("reranker: not downloaded (lib meaning setup); close pages are not rescued")
+    else:
+        typer.echo(f"reranker: {meaning.RERANKER.name}")
     typer.echo(
         f"indexed: {done} of {total} passages" + ("" if done == total else " (lib meaning index)")
     )

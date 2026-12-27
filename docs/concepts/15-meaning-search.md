@@ -32,6 +32,14 @@ they use. Your question gets a vector too, and the closest passages are found.
    and measured again after the move to full precision: lower floors found a few more
    pages in the public books but, on real books, mostly returned pages for questions they
    do not cover (decision 0020).
+7. **Just under 0.50, a second opinion.** A small reranker (ms-marco-MiniLM-L6-v2, 91 MB)
+   reads the question and each of the 20 closest pages between 0.30 and 0.50 together,
+   and a page counts if it scores at least 0.05. On the public books the right page
+   reached the first six results more often (dev 0.82 to 0.86, 8 better, 0 worse,
+   p = 0.008), with no more pages for questions the books don't cover. On the owner's
+   books nothing changed (decision 0022). The pages still left out are kept as *weak*
+   matches: `lib search` shows the closest when nothing else counts, so you know whether
+   nothing was near or something nearly was.
 
 ## What the benchmark says
 
