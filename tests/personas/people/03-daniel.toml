@@ -159,7 +159,6 @@ do = ["ask \"What does Own Your Company say about hiring ahead of revenue?\""]
 cites = ["boot:2"]
 says_any = ["closed more", "shortens", "trap", "wait", "three months", "hire when", "when the work"]
 cases = ["C3"]
-gap = "The answer is right, but the check takes a book title in quotation marks for a quotation and marks the sentence 'unchecked'."
 
 [[check]]
 id = "board-paper-stays-home"
@@ -190,6 +189,15 @@ wants = "Ask the model on his own computer about the board paper."
 do = ["ask \"how many months of runway do we have?\""]
 cites = ["board:1"]
 says = ["seven|7"]
+
+[[check]]
+id = "title-is-not-a-quotation"
+stage = 4
+wants = "Read a sentence that names a book, without a false alarm."
+reply = "\"Own Your Company\" warns that hiring before the revenue is there shortens a company's life. [Q1]"
+do = ["ask \"hiring ahead of revenue shortens\""]
+cites = ["boot:2"]
+gap = "The check takes a book title in quotation marks for a quotation, and marks the sentence 'unchecked'."
 
 [[later]]
 id = "review-comes-back"

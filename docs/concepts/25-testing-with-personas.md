@@ -42,6 +42,32 @@ command you do, and refuse any connection that would leave the computer.
 A real model does not always word an answer the same way, so read the answers in
 `results.json` before believing a pass or a fail.
 
+## First results
+
+Phases 1 to 4 with the full-precision meaning model and Qwen3 4B Instruct (4-bit) on
+Ollama, on a CPU:
+
+| Phase | Worked | `must` checks that worked |
+| --- | ---: | ---: |
+| 1. Archive and journal | 19 of 25 | 11 of 14 |
+| 2. Search you can check (exact words only) | 21 of 39 | 16 of 23 |
+| 3. Meaning search | 16 of 18 | 7 of 7 |
+| 4. Answers with evidence | 35 of 66 | 26 of 48 |
+
+This is not a score of how good the library is: many checks were written where a weak spot
+was likely. It is a list to work through, and a line no later change may fall below. By this
+gate, phases 1, 2 and 4 are not finished yet.
+
+What reading the answers taught:
+
+* **Fluent, cited and wrong is possible.** Asked about a medicine the library doesn't have,
+  the model gave the dose of one with a similar name, with a real source.
+* **"Not covered" had four causes** besides the truth: a page just under the similarity
+  bar, a table taken for a contents page, a model that ran out of room, and one that gave up.
+* **The tests were wrong too.** One dangerous answer passed at first, because the words
+  looked for were in the title of a source and not in the answer. `tells` and `never_tells`
+  look only at the answer.
+
 ## Known gaps stay honest
 
 A check that fails today has a `gap` line saying why. It is still run, and the test is
