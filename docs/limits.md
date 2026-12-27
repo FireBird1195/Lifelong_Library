@@ -25,7 +25,7 @@ changes and a test keeps it true.
 | AES-encrypted PDF | Opened if it needs no password (the `cryptography` package is now included) | good (fixed) | |
 | An import that fails after copying the file | The copy is removed at once. After a crash, `lib check` reports leftover files and `lib clean` removes them (only files nothing refers to, and at least an hour old) | good (fixed) | |
 | One unreadable page in an otherwise good PDF | That page is recorded as empty and listed in the import report; the rest of the book imports | good | |
-| Copyright and contents pages (they match many searches, say little) | Recognised narrowly and ranked after the real text; still searchable, never hidden | good | |
+| Copyright and contents pages (they match many searches, say little) | Recognised narrowly and ranked after the real text; still searchable, never hidden. Tables with a caption or "row: numbers" lines are not taken for contents pages | good | |
 | A single very large scanned PDF (gigabytes) | pypdf reads the whole file into memory | untested | Test at 1 GB+ before the OCR step |
 
 ## Size

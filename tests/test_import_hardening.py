@@ -118,6 +118,27 @@ def test_front_matter_is_recognised_narrowly():
     assert not searching.is_front_matter("The copyright on this song expired in 1990.\n")
 
 
+SEED_TABLE = """Table 4. Seed rate, kilograms per hectare
+Crop: dry ground, average ground, wet ground
+Barley: 140, 165, 190
+Oats: 130, 150, 175
+Wheat: 160, 180, 210
+Sow at the higher rate if the seed is more than a year old.
+"""
+INDEX = "Index\nanchoring, 12, 45\nbonus, 88\nnegotiation, 30–41\nraise, 77\nsalary, 12, 45, 78\n"
+LIST_OF_TABLES = "Tables\nTable 1. Seed rates ...... 14\nTable 2. Slurry ...... 22\n"
+LIST_OF_TABLES += "Table 3. Yields ...... 31\nTable 4. Prices ...... 40\nTable 5. Costs ...... 52\n"
+
+
+def test_a_table_is_not_taken_for_a_contents_page():
+    """Persona finding 2.2: lib ask leaves front matter out, so Tom's seed table was never
+    answered from."""
+    assert not searching.is_front_matter(SEED_TABLE)
+    assert not searching.is_front_matter(SEED_TABLE.replace("Table 4.", "Seed rates."))
+    assert searching.is_front_matter(INDEX)
+    assert searching.is_front_matter(LIST_OF_TABLES)
+
+
 def test_front_matter_ranks_after_the_real_text_but_stays_searchable(lib, tmp_path, monkeypatch):
     from lifelong.parsers import ParsedBlock, ParseResult
 
