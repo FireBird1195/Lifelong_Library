@@ -421,3 +421,132 @@ def test_padding_several_texts_together_gives_each_its_own_last_token(monkeypatc
     assert seen["input_ids"].tolist() == [[0, 0, 0, 5, 0], [5, 6, 7, 8, 0]]
     assert seen["attention_mask"].tolist() == [[0, 0, 0, 1, 1], [1, 1, 1, 1, 1]]
     assert seen["position_ids"].tolist() == [[0, 0, 0, 0, 1], [0, 1, 2, 3, 4]]
+
+
+# ---- rescuing pages just under the cut-off (decision 0022) -----------------------------------
+
+
+class FakeReranker:
+    """Vouches for a page when it contains one of ``vouch_for``; records what it read."""
+
+    name = "fake-reranker@1"
+
+    def __init__(self, *vouch_for: str):
+        self.vouch_for = vouch_for
+        self.read: list[str] = []
+
+    def scores(self, question: str, pages: list[str]) -> list[float]:
+        self.read.extend(pages)
+        return [0.9 if any(w in p for w in self.vouch_for) else 0.001 for p in pages]
+
+
+# "cash in jars" shares one meaning ("cash" is "money") with MONEY and no word with any
+# page: close (1/3), but under the 0.50 cut-off and over the 0.30 rescue floor.
+CLOSE = "cash in jars"
+
+
+def test_a_close_page_the_reranker_vouches_for_is_rescued(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    embedder.reranker = FakeReranker("money")
+    hits = searching.search(lib.conn, CLOSE, embedder=embedder)
+    assert len(hits) == 1 and "money" in hits[0].snippet
+    top = hits[0]
+    assert top.meaning_only and not top.weak and top.rerank == 0.9
+    assert searching.RESCUE_FLOOR <= top.similarity < searching.MIN_SIMILARITY
+
+
+def test_a_close_page_the_reranker_rejects_stays_out_but_can_be_asked_for(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    embedder.reranker = FakeReranker("nothing like this")
+    assert searching.search(lib.conn, CLOSE, embedder=embedder) == []
+    closest = searching.search(lib.conn, CLOSE, embedder=embedder, include_weak=True)
+    assert closest and all(h.weak for h in closest)
+    assert "money" in closest[0].snippet  # closest first
+
+
+def test_without_a_reranker_nothing_under_the_cut_off_counts(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    assert searching.search(lib.conn, CLOSE, embedder=embedder) == []
+    weak = searching.search(lib.conn, CLOSE, embedder=embedder, include_weak=True)
+    assert weak and all(h.weak and h.rerank is None for h in weak)
+
+
+def test_the_reranker_reads_only_pages_under_the_cut_off(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    embedder.reranker = FakeReranker("money")
+    hits = searching.search(lib.conn, "cash", embedder=embedder)  # MONEY is close: 1.0
+    assert hits[0].meaning_only and hits[0].rerank is None
+    assert not any("money" in page for page in embedder.reranker.read)
+
+
+def test_weak_matches_come_after_every_real_result(lib, add_pages):
+    add_pages(lib, "jars", "Cash in jars is safe from banks.")
+    embedder = ready(lib, add_pages)
+    hits = searching.search(lib.conn, CLOSE, embedder=embedder, include_weak=True)
+    real = [h.weak for h in hits]
+    assert real[0] is False and True in real  # your exact words first, then the weak ones
+    assert real == sorted(real)
+    assert [h.rank for h in hits] == list(range(1, len(hits) + 1))
+
+
+def test_answers_never_use_weak_matches(lib, add_pages):
+    from lifelong import answers, models
+
+    embedder = ready(lib, add_pages)
+    embedder.reranker = FakeReranker("nothing like this")
+    choice = models.Choice("ollama", "never-called")
+    answer = answers.ask(lib.conn, CLOSE, choice, embedder=embedder, record=False)
+    assert answer.abstained and not answer.quotes
+
+
+def test_a_benchmark_run_records_the_reranker_and_its_settings(lib, add_pages):
+    embedder = ready(lib, add_pages)
+    embedder.reranker = FakeReranker()
+    config = evaluate.config(lib.conn, embedder)
+    assert config["reranker"] == "fake-reranker@1"
+    assert config["rescue_min"] == searching.RESCUE_MIN
+    assert config["search"].endswith("+meaning-rrf+rescue")
+
+
+def test_cli_says_why_nothing_counted_and_shows_the_closest(tmp_path, monkeypatch, add_pages):
+    monkeypatch.setenv("LIFELONG_HOME", str(tmp_path / "home"))
+    fake = FakeEmbedder(meaning.DEFAULT_MODEL.name)
+    monkeypatch.setattr(meaning, "Embedder", lambda folder, spec=None, device="auto": fake)
+    runner = CliRunner()
+    runner.invoke(app, ["init"])
+    with Library(tmp_path / "home") as lib:
+        add_pages(lib, "advice", MONEY, GARDEN, SLEEP)
+    assert runner.invoke(app, ["meaning", "index"]).exit_code == 0
+
+    monkeypatch.setattr(meaning, "open_reranker", lambda home: None)
+    nothing = runner.invoke(app, ["search", CLOSE])
+    assert "No page is close enough to your question to count" in nothing.output
+    assert "file page 1" in nothing.output and "closeness 0.33" in nothing.output
+
+    monkeypatch.setattr(meaning, "open_reranker", lambda home: FakeReranker("money"))
+    rescued = runner.invoke(app, ["search", CLOSE])
+    assert "kept by the reranker (0.90)" in rescued.output
+
+
+def test_the_reranker_is_pinned_and_small():
+    spec = meaning.RERANKER
+    assert len(spec.revision) == 40 and spec.revision.startswith(spec.name.split("@")[1])
+    assert all(len(sha) == 64 for sha in spec.files.values())
+    assert spec.onnx in spec.files and spec.download_bytes < 100_000_000
+
+
+REAL_RERANKER = os.environ.get("LIFELONG_RERANKER_MODEL")
+
+
+@pytest.mark.skipif(not REAL_RERANKER, reason="set LIFELONG_RERANKER_MODEL to its folder to run")
+def test_the_real_reranker_tells_an_answer_from_a_stranger():
+    reranker = meaning.Reranker(Path(REAL_RERANKER))
+    answer, stranger = reranker.scores(
+        "should I work long hours to get ahead?",
+        [
+            "Multitasking. Answer messages while you read and listen to lectures while you"
+            " work. Doing two things at once is how busy people get ahead.",
+            "Plant tomatoes deep, burying the stem up to the first leaves.",
+        ],
+    )
+    assert answer >= searching.RESCUE_MIN > stranger

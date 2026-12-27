@@ -122,6 +122,23 @@ QWEN3_FULL = ModelSpec(
     check=FULL_CHECK,
 )
 DEFAULT_MODEL = QWEN3_FULL
+# A second opinion for pages just under the closeness cut-off (search.py). A cross-encoder
+# reads the question and the page together and says how well the page answers it, which
+# a distance between two vectors cannot. Small (23 million numbers, 91 MB, Apache-2.0)
+# and quick on a CPU: about 0.1 s per search (docs/decisions/0022-rescue-close-pages.md).
+RERANKER = ModelSpec(
+    name="ms-marco-minilm-l6-v2@233902d",
+    repo="cross-encoder/ms-marco-MiniLM-L6-v2",
+    revision="233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    files={
+        "config.json": "380e02c93f431831be65d99a4e7e5f67c133985bf2e77d9d4eba46847190bacc",
+        "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+        "onnx/model.onnx": "5d3e70fd0c9ff14b9b5169a51e957b7a9c74897afd0a35ce4bd318150c1d4d4a",
+    },
+    onnx="onnx/model.onnx",
+    download_bytes=92_000_000,
+)
+RERANK_CHARS = 2_500  # of the page; the model reads at most 512 tokens of question and page
 SPACE_MARGIN = 200_000_000  # left free after a download, for the index that follows
 
 
@@ -224,6 +241,7 @@ class Embedder:
     time. Either way the vectors are the same (``check``).
     """
 
+    reranker = None  # set by the caller to rescue pages just under the cut-off (search.py)
     GPU_BATCH = 8  # fastest on an RTX 4050 laptop: 138 passages a second (16: 132, 32: 117)
 
     def __init__(self, folder: Path, spec: ModelSpec = DEFAULT_MODEL, device: str = "auto"):
@@ -311,6 +329,64 @@ class Embedder:
                 "Try --device cpu, or report it"
             )
         return cosine
+
+
+class Reranker:
+    """Scores how well a page answers a question, from 0 to 1, by reading both together.
+
+    Always on the CPU: it reads only the few pages near the cut-off, so a GPU would take
+    longer to start than to finish.
+    """
+
+    BATCH = 8
+
+    def __init__(self, folder: Path, spec: ModelSpec = RERANKER):
+        try:
+            import numpy as np
+            import onnxruntime as ort
+            from tokenizers import Tokenizer
+        except ImportError as exc:
+            raise MeaningUnavailable(
+                "meaning search needs its optional parts: uv sync --extra meaning"
+            ) from exc
+        if missing_files(folder, spec):
+            raise MeaningUnavailable("the reranker is not downloaded: lib meaning setup")
+        self.name, self._np = spec.name, np
+        self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self._tokenizer.enable_truncation(512)
+        self._tokenizer.enable_padding()
+        options = ort.SessionOptions()
+        options.log_severity_level = 3
+        self._session = ort.InferenceSession(
+            str(folder / spec.onnx), options, providers=["CPUExecutionProvider"]
+        )
+        self._inputs = {i.name for i in self._session.get_inputs()}
+
+    def scores(self, question: str, pages: list[str]) -> list[float]:
+        np = self._np
+        out: list[float] = []
+        for i in range(0, len(pages), self.BATCH):
+            pairs = [
+                (question, " ".join(p.split())[:RERANK_CHARS]) for p in pages[i : i + self.BATCH]
+            ]
+            encoded = self._tokenizer.encode_batch(pairs)
+            feed = {
+                "input_ids": np.array([e.ids for e in encoded], dtype=np.int64),
+                "attention_mask": np.array([e.attention_mask for e in encoded], dtype=np.int64),
+            }
+            if "token_type_ids" in self._inputs:
+                feed["token_type_ids"] = np.array([e.type_ids for e in encoded], dtype=np.int64)
+            logits = self._session.run(None, feed)[0].reshape(len(pairs), -1)[:, 0]
+            out.extend(float(x) for x in 1 / (1 + np.exp(-logits.astype(np.float64))))
+        return out
+
+
+def open_reranker(home: Path) -> "Reranker | None":
+    """The reranker if it is downloaded, else None: search then works as it did before."""
+    try:
+        return Reranker(model_dir(home, RERANKER))
+    except MeaningUnavailable:
+        return None
 
 
 # ---- the vector index -------------------------------------------------------------------
