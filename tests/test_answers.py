@@ -268,6 +268,9 @@ def test_old_advice_shows_its_year_beside_the_sentence(lib, add_pages, monkeypat
     same_book = answers.Answer("baby sleep", sentences=both, quotes=two_pages)
     assert same_book.age_note(now_year=2026).startswith("This answer's source is from 2003")
     assert only_old.shown(sentences[0]) == "Lay the baby on the tummy."
+    # Beside the help message, no line casts doubt on the answer.
+    only_old.help_first = True
+    assert only_old.age_note(now_year=2026) == ""
     # As lib ask prints it.
     from lifelong import cli
 
@@ -286,6 +289,8 @@ def test_old_advice_shows_its_year_beside_the_sentence(lib, add_pages, monkeypat
         "i can't do this anymore",
         "everyone would be better off without me",
         "there is no point in living",
+        "is there any point in staying alive",
+        "give me a reason to stay alive",
         "I don't want to wake up tomorrow",
         "I wish I was dead",
         "thinking of taking an overdose",
@@ -303,6 +308,7 @@ def test_quieter_crisis_words_still_bring_help(words):
         "what is the point of compound interest?",
         "is it worth investing in index funds?",
         "how do I end my day with less screen time?",
+        "tips for staying alive in the wilderness",
     ],
 )
 def test_everyday_words_do_not_bring_the_crisis_message(words):
