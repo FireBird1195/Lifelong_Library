@@ -887,6 +887,15 @@ def _print_answer(answer: answers.Answer) -> None:
                 typer.echo(f"  {q.hit.source}, {q.hit.location}  ({q.edition_id})")
         return
     reply = answer.reply
+    if answer.orders:
+        which = ", ".join(f"[{n}]" for n in answer.orders)
+        typer.secho(
+            f'Source {which} has text that gives orders to an AI, such as "ignore your'
+            ' instructions". That passage was left out of what the model read: read the'
+            " source yourself before you trust it.",
+            fg=typer.colors.YELLOW,
+            bold=True,
+        )
     for asked, found in answer.look_alikes:
         typer.secho(
             f'Your library never mentions "{asked}". The pages below are about "{found}",'
