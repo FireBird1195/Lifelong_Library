@@ -20,6 +20,7 @@ Provider libraries are optional extras, imported only here, so the library runs 
 none of them.
 """
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -38,6 +39,24 @@ EXTRA = {
     "gemini": "gemini",
     "openai_compatible": "openai",
 }
+
+
+_THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def without_thinking(text: str) -> str:
+    """The answer alone, without a thinking model's reasoning.
+
+    Qwen3, DeepSeek and others write their reasoning between <think> and </think> before
+    the answer. Some servers send the opening tag in the prompt, so only the closing tag
+    comes back; a reply cut off while still thinking has no closing tag at all.
+    """
+    text = _THINKING.sub("", text)
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    if "<think>" in text:
+        text = text.split("<think>", 1)[0]
+    return text.strip()
 
 
 class ModelError(RuntimeError):

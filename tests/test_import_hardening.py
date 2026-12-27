@@ -30,8 +30,9 @@ def write(path, data: bytes):
 )
 def test_damaged_files_are_refused_plainly_and_leave_nothing(lib, tmp_path, edition_a, name, data):
     path = write(tmp_path / name, data if data is not None else edition_a.read_bytes()[:900])
-    with pytest.raises(UnreadableFile, match="could not read"):
+    with pytest.raises(UnreadableFile, match="could not read") as refused:
         lib.add_file(path)
+    assert name in str(refused.value)  # the file you added, not the stored copy's hash
     assert files_in_store(lib) == []
     assert lib.conn.execute("SELECT count(*) FROM blob").fetchone()[0] == 0
 
@@ -133,3 +134,12 @@ def test_front_matter_ranks_after_the_real_text_but_stays_searchable(lib, tmp_pa
     assert hits[1].front_matter and not hits[0].front_matter
     chapter = searching.search(lib.conn, "Chapter Two")
     assert chapter[0].file_page == 3 and chapter[-1].file_page == 2
+
+
+def test_a_damaged_pdf_is_reported_quietly_by_its_own_name(lib, tmp_path, edition_a, capfd):
+    path = write(tmp_path / "my book.pdf", edition_a.read_bytes()[:900])
+    with pytest.raises(UnreadableFile) as refused:
+        lib.add_file(path)
+    assert str(refused.value).startswith("could not read my book.pdf:")
+    captured = capfd.readouterr()
+    assert "EOF marker" not in captured.err + captured.out  # pypdf's repair notes stay quiet

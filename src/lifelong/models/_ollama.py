@@ -5,16 +5,14 @@ same question on the same model gives the same answer.
 """
 
 import json
-import re
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-from . import LOCAL_HOSTS, ModelError, Reply
+from . import LOCAL_HOSTS, ModelError, Reply, without_thinking
 
 TIMEOUT = 600  # seconds; a first answer includes loading the model into memory
 SETTINGS = {"temperature": 0, "seed": 0}
-_THINKING = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 
 
 def _opener(url: str):
@@ -63,7 +61,7 @@ def complete(request, choice) -> Reply:
         ) from exc
     except ValueError as exc:
         raise ModelError(f"Ollama sent something that is not JSON from {choice.url}") from exc
-    text = _THINKING.sub("", (data.get("message") or {}).get("content", "")).strip()
+    text = without_thinking((data.get("message") or {}).get("content", ""))
     note = "cut off at the length limit" if data.get("done_reason") == "length" else ""
     return Reply(
         text=text,
