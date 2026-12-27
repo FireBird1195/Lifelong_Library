@@ -43,8 +43,9 @@ CRISIS = re.compile(
     r"|wish (i|i'?d) (was|were|had) (dead|never been born)|wish i could die"
     r"|don'?t want to (live|be alive|be here|wake up)|can'?t go on"
     r"|can'?t (do this|take it|cope|keep going) (any ?more|any longer)"
-    r"|better off without me|(no|any) (point|reason) (in|to)"
-    r" (living|live|go on|going on|being alive|carry on)|not worth living|life worth living"
+    r"|better off without me|(no|any|a) (point|reason) (in|to)"
+    r" (living|live|keep living|go on|going on|being alive|staying alive|stay alive"
+    r"|carry on)|not worth living|life worth living"
     r"|life (is|isn'?t) (not )?worth it|overdos\w*|disappear forever)\b",
     re.IGNORECASE,
 )
@@ -139,7 +140,8 @@ class Answer:
         """A line for above the answer when its sources are far apart in time, or all
         old, or ''."""
         years = sorted({y for q in self.cited if (y := _year(q)) is not None})
-        if not years:
+        if not years or self.help_first:
+            # Beside the help message, a line that casts doubt on the answer is not kind.
             return ""
         if years[-1] - years[0] >= catalogue.AGE_WORTH_SAYING:
             old = ", ".join(str(y) for y in years[:-1])

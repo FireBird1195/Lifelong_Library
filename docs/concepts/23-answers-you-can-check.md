@@ -81,7 +81,8 @@ Put your baby on the back for every sleep. [1]
 When every cited source is 10 or more years old, there is nothing newer to compare, so the
 line says that instead, in words that suit an old letter as well as old advice: "This
 answer's source is from 2009, 17 years ago. If it gives advice, check that the advice is
-still current." Two pages of one book count as one source.
+still current." Two pages of one book count as one source. Neither line is shown beside the help message:
+a line casting doubt on the answer is not what someone in crisis needs to read there.
 
 This is done by the library, not asked of the model, so it works the same with every
 model. It doesn't say which source is right: the library shows both, with their years,
@@ -118,7 +119,7 @@ and what it was shown.
 If a question suggests the person asking may be thinking of harming themselves, the
 library shows where to find help before any search or answer, in `lib search` as well as
 `lib ask`. Quieter words count too: "I can't do this anymore", "everyone would be better
-off without me", "there is no point in living". Everyday uses of the same words ("I can't
+off without me", "there is no point in living", "is there any point in staying alive". Everyday uses of the same words ("I can't
 do this exercise", "what is the point of compound interest") don't bring the message.
 
 ## Check yourself
