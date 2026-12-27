@@ -249,8 +249,20 @@ def test_old_advice_shows_its_year_beside_the_sentence(lib, add_pages, monkeypat
         "These sources are from 2003 and 2022. Advice can change in 19 years:"
         " read each sentence with its source's year."
     )
+    # The old book's sentence says whose words they are; the new one reads as it is.
+    title = next(q.hit.title for q in quotes if q.number == n_old)
+    assert answer.shown(sentences[0]) == f"{title} (2003) says: Lay the baby on the tummy."
+    assert answer.shown(sentences[1]) == "Put the baby on the back."
     only_new = answers.Answer("baby sleep", sentences=sentences[1:], quotes=quotes)
     assert only_new.age_note() == ""
+    assert only_new.shown(sentences[1]) == "Put the baby on the back."
+    # Every source old: one line says so, without anything to compare.
+    only_old = answers.Answer("baby sleep", sentences=sentences[:1], quotes=quotes)
+    assert only_old.age_note(now_year=2026) == (
+        "This answer's source is from 2003, 23 years ago. Advice may have changed since:"
+        " check that it is still current before you rely on it."
+    )
+    assert only_old.shown(sentences[0]) == "Lay the baby on the tummy."
     # As lib ask prints it.
     from lifelong import cli
 
@@ -260,7 +272,7 @@ def test_old_advice_shows_its_year_beside_the_sentence(lib, add_pages, monkeypat
     monkeypatch.setattr(cli.typer, "secho", lambda m="", **k: shown.append(str(m)))
     cli._print_answer(answer)
     assert "These sources are from 2003 and 2022" in "\n".join(shown)
-    assert f"Lay the baby on the tummy. [{n_old}, 2003]" in shown
+    assert f"{title} (2003) says: Lay the baby on the tummy. [{n_old}, 2003]" in shown
 
 
 @pytest.mark.parametrize(

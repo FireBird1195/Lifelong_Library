@@ -64,17 +64,22 @@ answers, abstention questions, and conflicts, scored for every model the same wa
 
 Advice changes. A 2003 baby book says to lay a baby on the tummy to sleep; a 2022 hospital
 leaflet says always on the back. An answer that quotes the old book in a plain sentence
-reads as today's advice. So when a cited source is 10 or more years old, its year stands
-beside the citation, and when the cited sources are 10 or more years apart, a line above
-the answer says so:
+reads as today's advice, and someone half asleep may read only that line. So when a cited
+source is 10 or more years old, its year stands beside the citation. When the cited
+sources are 10 or more years apart, a line above the answer says so, and a sentence that
+cites only the older ones says whose words they are:
 
 ```text
 These sources are from 2003 and 2022. Advice can change in 19 years: read each sentence
 with its source's year.
 
-Lay your baby down on the tummy to sleep. [2, 2003]
+The Settled Baby (2003) says: Lay your baby down on the tummy to sleep. [2, 2003]
 Put your baby on the back for every sleep. [1]
 ```
+
+When every cited source is 10 or more years old, there is nothing newer to compare, so the
+line says that instead: "This answer's source is from 2009, 17 years ago. Advice may have
+changed since: check that it is still current before you rely on it."
 
 This is done by the library, not asked of the model, so it works the same with every
 model. It doesn't say which source is right: the library shows both, with their years,

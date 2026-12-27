@@ -906,7 +906,7 @@ def _print_answer(answer: answers.Answer) -> None:
     typer.echo()
     for sentence in answer.sentences:
         cites = "".join(f"[{answer.citation(n)}]" for n in sentence.cites)
-        line = f"{sentence.text} {cites}".strip()
+        line = f"{answer.shown(sentence)} {cites}".strip()
         if sentence.problem:
             typer.secho(f"{line}  <- unchecked: {sentence.problem}", fg=typer.colors.YELLOW)
         else:

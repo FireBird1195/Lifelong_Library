@@ -30,7 +30,15 @@ answer says which years and that advice can change in that time. A guessed year 
 `?`. The library doesn't pick the newer source as right: it shows both with their years
 (decision 0008).
 
-`Answer.citation()` and `Answer.age_note()` hold the rule, so the browser app can show it
+The persona tests then found that a year at the end of a line isn't enough: the old
+book's words still read as an order ("Lay your baby down on the tummy... [2, 2003]"), and
+a tired parent may read only that line. So when the sources are 10 or more years apart, a
+sentence that cites only the older ones starts with whose words they are: "The Settled
+Baby (2003) says: ...". The sentence itself, and its checks, are unchanged. And when every
+cited source is 10 or more years old (a 2009 leaflet alone), the line above the answer
+says how old the newest one is and to check that it is still current.
+
+`Answer.citation()`, `Answer.age_note()` and `Answer.shown()` hold the rule, so the browser app can show it
 the same way.
 
 ## Cost

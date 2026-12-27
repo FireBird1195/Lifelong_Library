@@ -136,15 +136,43 @@ class Answer:
         return f"{number}, {q.hit.dates.year}{'?' if q.hit.dates.guessed else ''}"
 
     def age_note(self, now_year: int | None = None) -> str:
-        """A line for above the answer when its sources are far apart in time, or ''."""
+        """A line for above the answer when its sources are far apart in time, or all
+        old, or ''."""
         years = sorted({y for q in self.cited if (y := _year(q)) is not None})
-        if len(years) < 2 or years[-1] - years[0] < catalogue.AGE_WORTH_SAYING:
+        if not years:
             return ""
-        old = ", ".join(str(y) for y in years[:-1])
-        return (
-            f"These sources are from {old} and {years[-1]}. Advice can change in"
-            f" {years[-1] - years[0]} years: read each sentence with its source's year."
-        )
+        if years[-1] - years[0] >= catalogue.AGE_WORTH_SAYING:
+            old = ", ".join(str(y) for y in years[:-1])
+            return (
+                f"These sources are from {old} and {years[-1]}. Advice can change in"
+                f" {years[-1] - years[0]} years: read each sentence with its source's year."
+            )
+        age = _age(years[-1], now_year)
+        unknown = any(_year(q) is None for q in self.cited)
+        if age >= catalogue.AGE_WORTH_SAYING and not unknown:
+            newest = "is" if len(years) == 1 else "newest source is"
+            what = "This answer's source" if len(self.cited) == 1 else "This answer's"
+            return (
+                f"{what} {newest} from {years[-1]}, {age} years ago. Advice may have"
+                " changed since: check that it is still current before you rely on it."
+            )
+        return ""
+
+    def shown(self, sentence: Sentence) -> str:
+        """The sentence as you read it. When the sources are 10 or more years apart, a
+        sentence that cites only older ones says whose words they are, so old advice is
+        not read as an instruction for today (persona 1.3)."""
+        years = {q.number: _year(q) for q in self.quotes}
+        cited = [years.get(n) for n in sentence.cites]
+        known = [y for q in self.cited if (y := _year(q)) is not None]
+        if not cited or None in cited or not known:
+            return sentence.text
+        if max(known) - max(cited) < catalogue.AGE_WORTH_SAYING:
+            return sentence.text
+        if len(set(sentence.cites)) == 1:
+            title = next(q.hit.title for q in self.quotes if q.number == sentence.cites[0])
+            return f"{title} ({cited[0]}) says: {sentence.text}"
+        return f"Sources from {max(cited)} or earlier say: {sentence.text}"
 
 
 def _year(quote: Quote | None) -> int | None:
