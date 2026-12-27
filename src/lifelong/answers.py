@@ -34,9 +34,18 @@ QUOTE_CHARS = 1800  # words from each page around the match, about 400 tokens
 NOT_COVERED = "NOT COVERED"
 MAX_TOKENS = 1200
 
+# Words that may mean someone is not safe. The cost of a wrong match is one line of help
+# above the results, so this errs towards matching. People in crisis often say it quietly
+# ("i can't do this anymore"), not in the words a form would use.
 CRISIS = re.compile(
-    r"\b(suicid\w*|kill(ing)? myself|end(ing)? my life|self[- ]?harm\w*|hurt(ing)? myself"
-    r"|want(ed)? to die|don'?t want to (live|be alive))\b",
+    r"\b(suicid\w*|kill(ing)? myself|end(ing)? (my|it) (life|all)|self[- ]?harm\w*"
+    r"|hurt(ing)? myself|cut(ting)? myself|take my (own )?life|want(ed)? to die"
+    r"|wish (i|i'?d) (was|were|had) (dead|never been born)|wish i could die"
+    r"|don'?t want to (live|be alive|be here|wake up)|can'?t go on"
+    r"|can'?t (do this|take it|cope|keep going) (any ?more|any longer)"
+    r"|better off without me|(no|any) (point|reason) (in|to)"
+    r" (living|live|go on|going on|being alive|carry on)|not worth living|life worth living"
+    r"|life (is|isn'?t) (not )?worth it|overdos\w*|disappear forever)\b",
     re.IGNORECASE,
 )
 HELP_FIRST = (
@@ -70,6 +79,10 @@ class AnswerError(RuntimeError):
     """No answer could be written: nothing allowed to send, or the model failed."""
 
 
+class NoReply(AnswerError):
+    """The model answered with nothing: cut off while thinking, or empty."""
+
+
 @dataclass
 class Quote:
     number: int
@@ -99,6 +112,8 @@ class Answer:
     sentences: list[Sentence] = field(default_factory=list)
     quotes: list[Quote] = field(default_factory=list)
     withheld: int = 0  # pages found that the chosen model may not read
+    # (asked, found): a word your library never has, and its near-twin on the pages sent
+    look_alikes: list[tuple[str, str]] = field(default_factory=list)
     reply: models.Reply | None = None
     id: str | None = None
 
@@ -177,11 +192,46 @@ def _sentences(text: str) -> list[str]:
     return [p for p in pieces if p.strip()]
 
 
+# A number in an answer must come from the quote it cites or from the question: a dose
+# "worked out" for a child, or "3 hours" where the page says 7 to 9, is the model's own.
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_QUOTE_NAME = re.compile(r"\bQ\d+\b")
+_SMALL_NUMBERS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen"
+    " fifteen sixteen seventeen eighteen nineteen twenty"
+)
+_NUMBER_WORDS = {w: str(n) for n, w in enumerate(_SMALL_NUMBERS.split())} | {
+    "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70",
+    "eighty": "80", "ninety": "90", "hundred": "100", "thousand": "1000", "half": "0.5",
+    "once": "1", "twice": "2", "dozen": "12",
+}  # fmt: skip
+
+
+def numbers_in(text: str) -> set[str]:
+    """The numbers in ``text``, digits or words, written one way: "1,200" is "1200"."""
+    found = {_one_number(n) for n in _NUMBER.findall(text)}
+    found |= {_NUMBER_WORDS[w] for w in re.findall(r"[a-z]+", text.lower()) if w in _NUMBER_WORDS}
+    return found
+
+
+def _one_number(raw: str) -> str:
+    if re.fullmatch(r"\d{1,3}(,\d{3})+", raw):  # 1,200
+        raw = raw.replace(",", "")
+    raw = raw.replace(",", ".")  # 2,5 as some languages write 2.5
+    return raw.rstrip("0").rstrip(".") if "." in raw else raw.lstrip("0") or "0"
+
+
+def numbers_in_digits(text: str) -> set[str]:
+    """Only the numbers written as digits: "seven to nine" in an answer may be the book's
+    own words, and is checked as quoted words if it is quoted."""
+    return {_one_number(n) for n in _NUMBER.findall(text)}
+
+
 def _is_not_covered(piece: str) -> bool:
     return piece.strip(" .").upper() == NOT_COVERED
 
 
-def check(reply_text: str, quotes: list[Quote]) -> tuple[bool, list[Sentence]]:
+def check(reply_text: str, quotes: list[Quote], question: str = "") -> tuple[bool, list[Sentence]]:
     """(abstained, sentences): each sentence with its quote numbers and any problem."""
     pieces = _sentences(" ".join(reply_text.split()))
     if not pieces or _is_not_covered(pieces[0]):
@@ -207,9 +257,84 @@ def check(reply_text: str, quotes: list[Quote]) -> tuple[bool, list[Sentence]]:
                 if _plain(quoted).rstrip(" ,.;:!?") not in sources:
                     problem = f'the quoted words "{quoted}" are not in the source'
                     break
+            if not problem:
+                # The quote's heading (title, year, page) counts as its text here.
+                given = numbers_in(question)
+                for n in set(cites):
+                    q = by_number[n]
+                    heading = f"{q.hit.source} {q.hit.location}" if q.hit else ""
+                    given |= numbers_in(f"{q.text} {heading}")
+                # "Q2 says" names a quote; it is not a number from the book.
+                own = numbers_in_digits(_QUOTE_NAME.sub("", words))
+                new = sorted(own - given, key=lambda x: float(x))
+                if new:
+                    problem = "has a number that is not in its source: " + ", ".join(new)
         if words or cites:
             sentences.append(Sentence(words, sorted(set(cites)), problem))
     return False, sentences
+
+
+def look_alikes(
+    conn: sqlite3.Connection, question: str, quotes: list[Quote]
+) -> list[tuple[str, str]]:
+    """(asked, found): a word of the question that no page in the library contains, beside
+    a word spelled almost the same on the pages sent.
+
+    Asked about "zavorin", a library that knows only "Tavorin" still finds Tavorin's page,
+    and the model answers with Tavorin's dose. A plain word your library lacks ("tell",
+    "garden") is common and harmless; a near-twin of a word on the page is the danger.
+    """
+    on_pages: dict[str, str] = {}
+    for q in quotes:
+        for word in re.findall(r"[^\W\d_]{4,}", q.text):
+            on_pages.setdefault(word.lower(), word)
+    found = []
+    for word in searching.topic_words(question):
+        if len(word) < 5 or not word.isalpha() or word in on_pages:
+            continue
+        twins = [w for w in on_pages if _spelled_almost_the_same(word, w)]
+        if not twins or _in_library(conn, word):
+            continue
+        found.append((word, on_pages[min(twins, key=lambda w: (_distance(word, w), w))]))
+    return found
+
+
+def _in_library(conn: sqlite3.Connection, word: str) -> bool:
+    stem = searching.word_stem(word)
+    term = '"' + stem.replace('"', '""') + '"*'  # "function" is there if "functions" is
+    row = conn.execute(
+        "SELECT 1 FROM passage_fts JOIN passage_span p ON p.id = passage_fts.rowid"
+        f"{searching._PASSAGE_JOINS} WHERE passage_fts MATCH ? LIMIT 1",
+        (term,),
+    ).fetchone()
+    return row is not None
+
+
+def _spelled_almost_the_same(a: str, b: str) -> bool:
+    """One letter apart, or two for long words: zavorin and tavorin, not luck and lucky."""
+    if abs(len(a) - len(b)) > 2 or a.startswith(b) or b.startswith(a):
+        return False
+    if _british(a) == _british(b):  # recognise and recognize, colour and color
+        return False
+    return _distance(a, b) <= (1 if min(len(a), len(b)) < 7 else 2)
+
+
+def _british(word: str) -> str:
+    return re.sub(r"our\b", "or", word.replace("z", "s")).replace("ae", "e")
+
+
+def _distance(a: str, b: str) -> int:
+    """Letters to change, add, remove or swap to turn one word into the other."""
+    previous = list(range(len(b) + 1))
+    before = previous
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            row.append(min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (x != y)))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                row[j] = min(row[j], before[j - 2] + 1)  # two letters swapped
+        before, previous = previous, row
+    return previous[-1]
 
 
 # ---- asking -------------------------------------------------------------------------------
@@ -244,6 +369,7 @@ def ask(
             " (lib privacy ed_... cloud_permitted)"
         )
     answer.quotes = quotes_for(conn, allowed)
+    answer.look_alikes = look_alikes(conn, question, answer.quotes)
     request = models.Request(
         system=SYSTEM,
         prompt=prompt_for(question, answer.quotes),
@@ -254,7 +380,19 @@ def ask(
         answer.reply = models.complete(conn, request, choice)
     except models.ModelError as exc:
         raise AnswerError(str(exc)) from exc
-    answer.abstained, answer.sentences = check(answer.reply.text, answer.quotes)
+    if not answer.reply.text.strip():
+        # An empty reply is not the model saying NOT COVERED: say what really happened.
+        why = (
+            "the model reached its length limit before it wrote an answer"
+            if "cut off at the length limit" in answer.reply.note
+            else "the model sent back an empty reply"
+        )
+        why += (
+            ". A thinking model can spend all of it on thinking: try one without thinking,"
+            " such as qwen3:4b-instruct-2507-q4_K_M"
+        )
+        raise NoReply(why)
+    answer.abstained, answer.sentences = check(answer.reply.text, answer.quotes, question)
     if answer.abstained:
         answer.reason = "the model found no answer in the quotes it was given"
     if record:

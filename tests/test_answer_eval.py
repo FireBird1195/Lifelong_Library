@@ -114,6 +114,16 @@ def test_each_way_an_answer_can_fail(lib, money, monkeypatch):
     assert r["salary"]["cited_right"] == 1
 
 
+def test_an_empty_reply_is_a_bad_answer_not_an_abstention(lib, money, monkeypatch):
+    use(monkeypatch, {}, default="")
+    run = answer_eval.run(lib.conn, tasks_for(money), LOCAL)
+    r = {r["id"]: r for r in run.results}
+    assert r["salary"]["outcome"] == r["near-miss"]["outcome"] == "no reply"
+    assert r["salary"]["good"] == r["near-miss"]["good"] == 0  # silence is not "not covered"
+    assert "empty reply" in r["salary"]["note"]
+    assert run.metrics["no_reply"] == 2 and run.metrics["abstain"]["rate"] == 0.5
+
+
 def test_a_model_failure_stops_the_run_and_saves_nothing(lib, money, monkeypatch):
     salary = "how should I negotiate my salary?"
     use(monkeypatch, {salary: models.ModelError("could not reach the model")})

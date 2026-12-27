@@ -34,10 +34,19 @@ question -> search (keywords + meaning) -> top pages -> numbered quotes -> model
 | Names a source | no `[Q#]` at all | "unchecked: names no source" |
 | Real source | cites a quote it was not given, like `[Q9]` of 6 | "unchecked: cites a quote it was not given" |
 | Exact words | words in quotation marks are not in the cited quote | "unchecked: the quoted words ... are not in the source" |
+| Numbers from the source | a number in digits is in neither the cited quotes (with their title and page) nor your question | "unchecked: has a number that is not in its source: 12" |
 | Abstains honestly | replies `NOT COVERED` | "your library does not seem to cover this" |
+| Said something | the reply is empty, or was cut off before any answer | an error saying so, never "not covered" |
 
 A sentence that fails is still shown, in yellow and marked, so you can see what the model
 tried to slip in. It is never shown as fact.
+
+The number check is there for doses and amounts. Given "0.5 mg per kg" and a child of 24
+kg, a model will work out "12 mg per dose", which no page says; given "seven to nine
+hours", a model may write "3 or 4 hours". Numbers are compared however they are written:
+"1,200" is 1200, "seven" is 7, and `Q2` names a quote, not a number. An example the model
+makes up to explain an idea ("rank 2, then rank 4") is marked too: the numbers are its
+own, even when the idea is the book's.
 
 A sentence ends at `.`, `!` or `?`, or after a citation, but never inside quotation marks:
 an author's words quoted whole, several sentences long, are one sentence with one
@@ -51,6 +60,24 @@ second judgement of whether the quote supports the claim, and whether that helps
 measured, not assumed. The answer benchmark (note 24) is how: questions with known
 answers, abstention questions, and conflicts, scored for every model the same way.
 
+## Names spelled almost the same
+
+Meaning search finds the page closest to your question, even when your question names
+something your library doesn't have. Asked "max dose zavorin adults", a library that knows
+only Tavorin finds Tavorin's page, and the model gives Tavorin's dose. So before the
+answer, `lib ask` looks for a word of your question that is on no page of your library
+but is one letter (two, for long words) from a word on the pages it sent, and says so:
+
+```text
+Your library never mentions "zavorin". The pages below are about "Tavorin", which is
+spelled almost the same: check that it is what you meant before you rely on the answer.
+```
+
+Word forms ("luck", "lucky") and British and American spellings ("recognise",
+"recognize") are the same word, not a look-alike. A plain word your library lacks, like
+"garden", is not flagged: that is common and harmless, and a note on every other question
+would soon be ignored.
+
 ## Every answer is a record
 
 `answer` keeps the question, the reply, the provider and exact model that answered, its
@@ -62,12 +89,15 @@ and what it was shown.
 ## Help comes first
 
 If a question suggests the person asking may be thinking of harming themselves, the
-library shows where to find help before any search or answer.
+library shows where to find help before any search or answer, in `lib search` as well as
+`lib ask`. Quieter words count too: "I can't do this anymore", "everyone would be better
+off without me", "there is no point in living". Everyday uses of the same words ("I can't
+do this exercise", "what is the point of compound interest") don't bring the message.
 
 ## Check yourself
 
 1. The model writes "Always ask for 20% more [Q2]." Q2 says "anchor high". Which check
-   catches this, and which doesn't?
+   catches this? What if it had written "Always ask for much more [Q2]"?
 2. Why is no model asked when search finds nothing, instead of letting the model say
    `NOT COVERED`?
 3. You switch to Claude and get "none may go to a cloud model". What changed, and what are
@@ -75,9 +105,10 @@ library shows where to find help before any search or answer.
 
 <details><summary>Answers</summary>
 
-1. None of today's checks catch it: it names a real source and quotes no exact words. Only
-   a support check, which would have to prove itself on the answer benchmark, can. That is why every answer
-   says to check each source.
+1. The number check: 20 is in neither Q2 nor the question. Without the number, none of
+   today's checks catch it: it names a real source and quotes no exact words. Only a
+   support check, which would have to prove itself on the answer benchmark, could. That
+   is why every answer says to check each source.
 2. With no quotes, a model can only answer from memory, which breaks rule 1. Not asking
    is the only way to be sure nothing is invented, and it costs nothing.
 3. Claude is a cloud model, and your editions are `private`, so the gate allows none of

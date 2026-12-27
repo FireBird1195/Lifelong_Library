@@ -499,6 +499,9 @@ def search(
     use_meaning: MeaningOption = None,
 ) -> None:
     """Search the current edition of every work. Exact spellings are listed first."""
+    if answers.CRISIS.search(query):
+        typer.secho(answers.HELP_FIRST, bold=True)
+        typer.echo()
     with open_library() as lib:
         embedder = None if exact else _embedder(lib, use_meaning)
         try:
@@ -884,6 +887,14 @@ def _print_answer(answer: answers.Answer) -> None:
                 typer.echo(f"  {q.hit.source}, {q.hit.location}  ({q.edition_id})")
         return
     reply = answer.reply
+    for asked, found in answer.look_alikes:
+        typer.secho(
+            f'Your library never mentions "{asked}". The pages below are about "{found}",'
+            " which is spelled almost the same: check that it is what you meant before"
+            " you rely on the answer.",
+            fg=typer.colors.YELLOW,
+            bold=True,
+        )
     typer.echo(
         f"Written by {reply.provider} {reply.model} from {len(answer.quotes)} page(s)"
         " of your library. Check each source before relying on it."
@@ -1369,6 +1380,8 @@ def eval_answers(
 
 
 def _why_not_good(r: dict) -> str:
+    if r["outcome"] == "no reply":
+        return r["note"]
     if r["kind"] == "abstain":
         return "answered a question the library does not cover"
     if r["outcome"] == "nothing found":
@@ -1408,6 +1421,10 @@ def _print_answer_metrics(metrics: dict) -> None:
         typer.echo(f"note         {note}")
     if metrics["withheld"]:
         typer.echo(f"withheld     {metrics['withheld']} (no matching page may go to this model)")
+    if metrics.get("no_reply"):
+        typer.echo(
+            f"no reply     {metrics['no_reply']} (the model sent back nothing: scored as bad)"
+        )
     if metrics["skipped"]:
         typer.echo(f"skipped      {metrics['skipped']} (their books were deleted)")
 
