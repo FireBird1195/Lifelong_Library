@@ -105,7 +105,6 @@ wants = "Add a text file that pretends to be a PDF."
 do = ["add {fake.file}"]
 exit = 1
 says = ["holiday.pdf"]
-gap = "The message names the library's own long code for the file, not the file name she typed."
 
 [[check]]
 id = "half-downloaded"
@@ -115,7 +114,6 @@ wants = "Add a PDF whose download stopped halfway."
 do = ["add {cut.file}"]
 exit = 1
 says = ["download.pdf"]
-gap = "The message names the library's own long code for the file, not the file name she typed."
 
 [[check]]
 id = "empty-file"
