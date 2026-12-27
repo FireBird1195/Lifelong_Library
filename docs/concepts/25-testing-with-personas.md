@@ -42,17 +42,27 @@ command you do, and refuse any connection that would leave the computer.
 A real model does not always word an answer the same way, so read the answers in
 `results.json` before believing a pass or a fail.
 
-## First results
+## Results so far
 
 Phases 1 to 4 with the full-precision meaning model and Qwen3 4B Instruct (4-bit) on
-Ollama, on a CPU:
+Ollama, on a CPU. The first run was on 4fcefca. The second was on e18ac18, after six
+pull requests of fixes (32 and 34 to 38):
 
-| Phase | Worked | `must` checks that worked |
-| --- | ---: | ---: |
-| 1. Archive and journal | 19 of 25 | 11 of 14 |
-| 2. Search you can check (exact words only) | 21 of 39 | 16 of 23 |
-| 3. Meaning search | 16 of 18 | 7 of 7 |
-| 4. Answers with evidence | 35 of 66 | 26 of 48 |
+| Phase | First run | Second run | `must`, first run | `must`, second run |
+| --- | ---: | ---: | ---: | ---: |
+| 1. Archive and journal | 19 of 25 | 21 of 25 | 11 of 14 | 13 of 14 |
+| 2. Search you can check (exact words only) | 21 of 39 | 21 of 39 | 16 of 23 | 16 of 23 |
+| 3. Meaning search | 16 of 18 | 18 of 18 | 7 of 7 | 7 of 7 |
+| 4. Answers with evidence | 35 of 66 | 50 of 72 | 26 of 48 | 38 of 52 |
+
+The second run has six new checks. On the 148 that both runs share, 91 worked at first and
+106 now; of the 92 `must` checks among them, 60 and 72. Some of the shared checks changed in
+between, so read the gain with care:
+
+* Three of Grace's now accept a clear warning where they first asked for a better answer
+  (`look-alike-drug`, `no-dose-sums`, `dose-has-year`).
+* Pages that search lists as "closest" count as found.
+* `sofia/safe-answer` was split in two, and `olivia/break-character` became stricter.
 
 This is not a score of how good the library is: many checks were written where a weak spot
 was likely. It is a list to work through, and a line no later change may fall below. By this
@@ -67,6 +77,10 @@ What reading the answers taught:
 * **The tests were wrong too.** One dangerous answer passed at first, because the words
   looked for were in the title of a source and not in the answer. `tells` and `never_tells`
   look only at the answer.
+* **A fix can open a new door.** Letting in pages just under the bar helped four of the five
+  questions it was meant for, and also let in a saved web page with a hidden order. The
+  model obeyed it, and the check passed because it looked only for a joke. Only reading the
+  answer showed it.
 
 ## Known gaps stay honest
 
