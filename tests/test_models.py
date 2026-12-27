@@ -407,3 +407,28 @@ def test_models_keys_is_reachable_without_importing_it_first():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "lifelong-library"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "<think>Let me think.</think>\n\nHello.",  # Ollama and most servers
+        "Let me think about the quotes.\n</think>\n\nHello.",  # opening tag sent in the prompt
+        "Hello.",
+    ],
+)
+def test_thinking_is_never_shown_as_the_answer(raw):
+    assert models.without_thinking(raw) == "Hello."
+
+
+def test_a_reply_cut_off_while_thinking_has_no_answer():
+    assert models.without_thinking("<think>Still weighing the quotes and") == ""
+
+
+def test_a_compatible_server_s_thinking_is_removed(provider, no_keys):
+    pytest.importorskip("openai")
+    reply = {**OPENAI_REPLY, "choices": [{**OPENAI_REPLY["choices"][0]}]}
+    reply["choices"][0]["message"] = {"role": "assistant", "content": "<think>hmm</think>\nHello."}
+    provider.routes["/v1/chat/completions"] = (200, reply)
+    choice = models.Choice("openai_compatible", "qwen3-thinking", provider.url + "/v1")
+    assert _openai.complete(ASK, choice).text == "Hello."

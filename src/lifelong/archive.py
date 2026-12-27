@@ -22,7 +22,7 @@ from . import db as dbmod
 from .blobs import BlobStore
 from .clock import utc_now
 from .ids import new_id
-from .parsers import ParseResult
+from .parsers import ParseResult, UnreadableFile
 from .parsers.captions import parse_captions
 from .parsers.epub import parse_epub
 from .parsers.mobi import parse_mobi
@@ -156,8 +156,12 @@ class Library:
             parsed.report["pages_low_quality"] = [
                 b.file_page or b.seq for b in parsed.blocks if quality.problem(b.text)
             ]
-        except BaseException:
+        except UnreadableFile as exc:
             self._forget_unrecorded(sha, new)  # a refused file leaves nothing behind
+            # The parser read the stored copy, named by its hash: name the file you added.
+            raise UnreadableFile(str(exc).replace(sha, path.name)) from exc
+        except BaseException:
+            self._forget_unrecorded(sha, new)
             raise
         now = utc_now()
         with dbmod.Transaction(self.conn) as conn:

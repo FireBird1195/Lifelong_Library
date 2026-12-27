@@ -15,6 +15,7 @@ the report says so. A PDF that really needs a password to open is refused with a
 message: decrypt it with the password first.
 """
 
+import logging
 import zlib
 from pathlib import Path
 
@@ -31,6 +32,9 @@ DAMAGE = (pypdf.errors.PyPdfError, ValueError, KeyError, IndexError, TypeError, 
 
 
 def parse_pdf(path: Path) -> ParseResult:
+    # pypdf logs what it repairs ("EOF marker not found") to the terminal. Damage that
+    # matters reaches you as a plain error or in the import report instead.
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
     try:
         reader = pypdf.PdfReader(str(path))
         restricted = False
