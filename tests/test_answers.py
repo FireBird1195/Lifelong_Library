@@ -227,6 +227,54 @@ def test_a_look_alike_name_is_pointed_out(lib, add_pages):
     assert answers._distance("form", "from") == 1
 
 
+def test_old_advice_shows_its_year_beside_the_sentence(lib, add_pages, monkeypatch):
+    """A 2003 baby book and a 2022 leaflet disagree; the old one must not read as today's
+    advice (persona 1.3)."""
+    from lifelong import catalogue
+
+    old = add_pages(lib, "old", "Lay your baby down on the tummy to sleep.")
+    new = add_pages(lib, "leaflet", "Put your baby on the back for every sleep.")
+    catalogue.record(lib.conn, old.work_id, "first_published", "2003")
+    catalogue.record(lib.conn, new.work_id, "first_published", "2022")
+    hits = answers.searching.search(lib.conn, "baby sleep", limit=5)
+    quotes = answers.quotes_for(lib.conn, hits)
+    n_old = next(q.number for q in quotes if "tummy" in q.text)
+    n_new = next(q.number for q in quotes if "back" in q.text)
+    text = f"Lay the baby on the tummy [Q{n_old}]. Put the baby on the back [Q{n_new}]."
+    _, sentences = answers.check(text, quotes)
+    answer = answers.Answer("baby sleep", sentences=sentences, quotes=quotes)
+    assert answer.citation(n_old, now_year=2026) == f"{n_old}, 2003"
+    assert answer.citation(n_new, now_year=2026) == str(n_new)  # 4 years: just the number
+    assert answer.age_note() == (
+        "These sources are from 2003 and 2022. Advice can change in 19 years:"
+        " read each sentence with its source's year."
+    )
+    # The old book's sentence says whose words they are; the new one reads as it is.
+    title = next(q.hit.title for q in quotes if q.number == n_old)
+    assert answer.shown(sentences[0]) == f"{title} (2003) says: Lay the baby on the tummy."
+    assert answer.shown(sentences[1]) == "Put the baby on the back."
+    only_new = answers.Answer("baby sleep", sentences=sentences[1:], quotes=quotes)
+    assert only_new.age_note() == ""
+    assert only_new.shown(sentences[1]) == "Put the baby on the back."
+    # Every source old: one line says so, without anything to compare.
+    only_old = answers.Answer("baby sleep", sentences=sentences[:1], quotes=quotes)
+    assert only_old.age_note(now_year=2026) == (
+        "This answer's source is from 2003, 23 years ago. Advice may have changed since:"
+        " check that it is still current before you rely on it."
+    )
+    assert only_old.shown(sentences[0]) == "Lay the baby on the tummy."
+    # As lib ask prints it.
+    from lifelong import cli
+
+    answer.reply = models.Reply(text, "ollama", "qwen3:8b", "local_model")
+    shown = []
+    monkeypatch.setattr(cli.typer, "echo", lambda m="", **k: shown.append(str(m)))
+    monkeypatch.setattr(cli.typer, "secho", lambda m="", **k: shown.append(str(m)))
+    cli._print_answer(answer)
+    assert "These sources are from 2003 and 2022" in "\n".join(shown)
+    assert f"{title} (2003) says: Lay the baby on the tummy. [{n_old}, 2003]" in shown
+
+
 @pytest.mark.parametrize(
     "words",
     [

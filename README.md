@@ -410,7 +410,9 @@ are in [`docs/limits.md`](docs/limits.md).
    not cover a question, and on crisis topics it shows help first, in search too. A
    number the cited page doesn't give (a dose worked out for a child) is marked, and a
    name spelled almost like one in your library ("zavorin" for Tavorin) is pointed out
-   (`docs/decisions/0024-safer-answers.md`). Runs on Ollama by
+   (`docs/decisions/0024-safer-answers.md`). A sentence from a source 10 or more years
+   old shows its year beside the citation (`docs/decisions/0025-old-advice-shows-its-year.md`).
+   Runs on Ollama by
    default; Claude, ChatGPT, Gemini or any OpenAI-compatible service with your own key,
    only for records you allow (`docs/decisions/0010-model-providers.md`).
 5. **Reflection:** decision reviews, spaced re-reading, and a read-only "council" of roles.
