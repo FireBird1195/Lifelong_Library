@@ -79,7 +79,17 @@ with Calibre (free) first.
 Testing on real books showed a problem PDFs had hidden: a book's index lists every term
 ("salary negotiation, 134"), so it matched a salary question better than the page that
 teaches it. Pages where most lines end in page numbers (index, endnotes) now rank after
-the real text, like copyright and contents pages already did. They are never hidden.
+the real text, like copyright and contents pages already did. They are never hidden
+from search, but `lib ask` leaves them out of the quotes it sends a model.
+
+A table's rows end in numbers too ("Barley: 140, 165, 190"), and the persona tests found
+a seed-rate table marked as a contents page, so `lib ask` never answered from it. A page
+with a table or figure caption ("Table 4. Seed rate") is now never taken for one, nor is
+a line that names its row before a colon and has only numbers after it. A list of tables
+("Table 1. Seed rates ..... 14") still counts as contents. On the bought books, the same
+78 pages are marked as before. The index version is now `lines-v6`, so an existing
+library marks its pages again on the next `lib index`, which takes seconds and keeps every
+meaning vector (they are stored by the text's hash).
 
 ## Check yourself
 

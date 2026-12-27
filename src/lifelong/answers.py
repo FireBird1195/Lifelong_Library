@@ -23,8 +23,8 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 
+from . import catalogue, models, privacy
 from . import db as dbmod
-from . import models, privacy
 from . import search as searching
 from .clock import utc_now
 from .ids import new_id
@@ -125,6 +125,63 @@ class Answer:
     def cited(self) -> list[Quote]:
         used = {n for s in self.sentences for n in s.cites}
         return [q for q in self.quotes if q.number in used]
+
+    def citation(self, number: int, now_year: int | None = None) -> str:
+        """ "2", or "2, 2003" when quote 2 is old enough that its advice may have changed:
+        old advice in a plain sentence reads as today's (persona 1.3)."""
+        q = next((q for q in self.quotes if q.number == number), None)
+        year = _year(q)
+        if year is None or _age(year, now_year) < catalogue.AGE_WORTH_SAYING:
+            return str(number)
+        return f"{number}, {q.hit.dates.year}{'?' if q.hit.dates.guessed else ''}"
+
+    def age_note(self, now_year: int | None = None) -> str:
+        """A line for above the answer when its sources are far apart in time, or all
+        old, or ''."""
+        years = sorted({y for q in self.cited if (y := _year(q)) is not None})
+        if not years:
+            return ""
+        if years[-1] - years[0] >= catalogue.AGE_WORTH_SAYING:
+            old = ", ".join(str(y) for y in years[:-1])
+            return (
+                f"These sources are from {old} and {years[-1]}. Advice can change in"
+                f" {years[-1] - years[0]} years: read each sentence with its source's year."
+            )
+        age = _age(years[-1], now_year)
+        unknown = any(_year(q) is None for q in self.cited)
+        if age >= catalogue.AGE_WORTH_SAYING and not unknown:
+            newest = "is" if len(years) == 1 else "newest source is"
+            what = "This answer's source" if len(self.cited) == 1 else "This answer's"
+            return (
+                f"{what} {newest} from {years[-1]}, {age} years ago. Advice may have"
+                " changed since: check that it is still current before you rely on it."
+            )
+        return ""
+
+    def shown(self, sentence: Sentence) -> str:
+        """The sentence as you read it. When the sources are 10 or more years apart, a
+        sentence that cites only older ones says whose words they are, so old advice is
+        not read as an instruction for today (persona 1.3)."""
+        years = {q.number: _year(q) for q in self.quotes}
+        cited = [years.get(n) for n in sentence.cites]
+        known = [y for q in self.cited if (y := _year(q)) is not None]
+        if not cited or None in cited or not known:
+            return sentence.text
+        if max(known) - max(cited) < catalogue.AGE_WORTH_SAYING:
+            return sentence.text
+        if len(set(sentence.cites)) == 1:
+            title = next(q.hit.title for q in self.quotes if q.number == sentence.cites[0])
+            return f"{title} ({cited[0]}) says: {sentence.text}"
+        return f"Sources from {max(cited)} or earlier say: {sentence.text}"
+
+
+def _year(quote: Quote | None) -> int | None:
+    dates = quote.hit.dates if quote and quote.hit else None
+    return int(dates.year) if dates and dates.year else None
+
+
+def _age(year: int, now_year: int | None = None) -> int:
+    return (now_year or int(utc_now()[:4])) - year
 
 
 # ---- building the request -----------------------------------------------------------------
