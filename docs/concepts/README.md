@@ -30,3 +30,4 @@ answer them before opening the answers.
 | 22 | [Choosing a model](22-choosing-a-model.md) | `models/`, `migrations/0012_model_choice.sql` |
 | 23 | [Answers you can check](23-answers-you-can-check.md) | `answers.py`, `privacy.py`, `migrations/0013_answers.sql` |
 | 24 | [Measuring answers](24-measuring-answers.md) | `answer_eval.py`, `migrations/0014_answer_runs.sql` |
+| 25 | [Testing with personas](25-testing-with-personas.md) | `docs/personas.md`, `tests/personas/`, `scripts/persona_tests.py` |

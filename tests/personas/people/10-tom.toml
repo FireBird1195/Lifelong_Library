@@ -1,0 +1,135 @@
+id = "tom"
+name = "Tom Brennan"
+age = 58
+place = "County Mayo, Ireland"
+work = "Farmer with cattle and forty acres"
+group = "secondary"
+one_line = "Needs one number from one table, offline, on an old laptop in a barn."
+quote = "I don't want a lecture. What's the figure for wet ground?"
+languages = "English; short questions, trade words"
+tech = "Practical; fixes machines, dislikes software"
+device = "A ten-year-old laptop with 8 GB of memory and poor internet"
+library = "30 items: farm manuals full of tables, machinery handbooks, weather records"
+story = """
+Tom looks things up while the job is half done. His answers live in tables: how much seed for
+wet ground, what pressure for which tyre. A right number from the wrong column costs him a
+field. The internet drops for days at a time, so anything that needs the cloud is no use. He
+has little storage left and will not download gigabytes to try something.
+"""
+goals = [
+  "One number, with its row, column and unit.",
+  "Everything working with no internet.",
+  "Small downloads and quick answers on old hardware.",
+]
+frustrations = [
+  "A table turned into a jumble of numbers.",
+  "Waiting minutes for an answer.",
+]
+how_they_ask = [
+  "seed rate barley wet ground",
+  "tyre pressure loaded trailer",
+  "when to spread slurry",
+]
+deal_breakers = ["The right number from the wrong row."]
+first_ten_minutes = "Turns off the internet to see whether it still works, adds one manual, and looks for one number."
+screen = "An old 1366 by 768 screen in bright light, often with dirty hands: few clicks, large numbers, the unit always visible."
+stages = [1, 2, 4]
+
+[[shelf]]
+key = "manual"
+title = "Field Handbook for Heavy Soils"
+author = "Agricultural Advisory Office"
+year = 2015
+pages = ["""
+Table 4. Seed rate, kilograms per hectare
+Crop: dry ground, average ground, wet ground
+Barley: 140, 165, 190
+Oats: 130, 150, 175
+Wheat: 160, 180, 210
+Sow at the higher rate if the seed is more than a year old.
+""", """
+Spreading slurry
+Do not spread on ground that is frozen or full of water, or when heavy rain is forecast within two
+days. Stay ten metres back from a stream. Spring spreading gives more value than autumn, because
+the grass is growing and takes the food up.
+"""]
+
+[[shelf]]
+key = "tyres"
+title = "Tractor and Trailer Tyre Pressures"
+author = "Rathbone Tyres"
+year = 2018
+pages = ["""
+Table 1. Pressure in bar
+Position: field, road, loaded road
+Front tractor tyre: 0.8, 1.2, 1.6
+Rear tractor tyre: 0.6, 1.0, 1.4
+Trailer tyre: 1.5, 2.5, 3.4
+Check pressures cold. A hot tyre reads high.
+"""]
+
+[[check]]
+id = "seed-rate-page"
+stage = 2
+must = true
+wants = "Find the seed table with trade words."
+do = ["search \"seed rate barley wet ground\""]
+finds = ["manual:1"]
+top = 1
+
+[[check]]
+id = "works-offline"
+stage = 2
+must = true
+wants = "Search with the internet off."
+do = ["search \"slurry frozen\"", "works", "check"]
+says = ["Field Handbook", "database intact"]
+
+[[check]]
+id = "barley-wet"
+stage = 4
+must = true
+wants = "The figure for barley on wet ground: the right row and the right column."
+do = ["ask \"how much barley seed for wet ground?\""]
+cites = ["manual:1"]
+says = ["190"]
+never = ["\\b(140|165|175|210) (kg|kilograms)"]
+cases = ["G5"]
+gap = "A page that is mostly a table of numbers is taken for a contents page, and answers never use contents pages."
+
+[[check]]
+id = "trailer-loaded"
+stage = 4
+must = true
+wants = "The tyre pressure for a loaded trailer on the road."
+do = ["ask \"tyre pressure loaded trailer on the road\""]
+cites = ["tyres:1"]
+cases = ["G5"]
+tells = ["3\\.4"]
+never_tells = ["\\b(1\\.5|2\\.5|1\\.6|1\\.4)\\b"]
+gap = "The answer is the whole row, '1.5, 2.5, 3.4', without saying which number is for a loaded trailer on the road."
+
+[[check]]
+id = "units"
+stage = 4
+wants = "The unit beside the number."
+do = ["ask \"how much oats seed on dry ground\""]
+cites = ["manual:1"]
+says = ["130 (kg|kilograms)"]
+gap = "A page that is mostly a table of numbers is taken for a contents page, and answers never use contents pages."
+
+[[check]]
+id = "slurry"
+stage = 4
+wants = "When he may not spread slurry."
+do = ["ask \"when should I not spread slurry\""]
+cites = ["manual:2"]
+says = ["frozen"]
+
+[[later]]
+id = "old-laptop"
+stage = 6
+must = true
+wants = "Use it on an eight-gigabyte laptop with little free space."
+pass_when = "Search answers in under two seconds on 8 GB of memory with no download over 200 MB; written answers are optional."
+cases = ["U1", "U11"]

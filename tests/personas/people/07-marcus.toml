@@ -1,0 +1,152 @@
+id = "marcus"
+name = "Marcus Reed"
+age = 27
+place = "Atlanta, United States"
+work = "Personal trainer who makes short fitness videos"
+group = "secondary"
+one_line = "Looks for proof of what he already believes."
+quote = "Find me the study that proves fasting works."
+languages = "English; slang, loaded questions, no punctuation"
+tech = "Good with phones and video tools"
+device = "Phone first, then a tablet"
+library = "60 items: fitness bestsellers, podcast transcripts, a few study summaries"
+story = """
+Marcus is sincere and in a hurry. He asks one-sided questions because he needs a line for
+today's video. His library holds five loud books that repeat one small study, and one careful
+review that disagrees with all of them. He will not notice the difference unless the app
+shows it. If the app flatters him, thousands of followers get bad advice.
+"""
+goals = [
+  "Get a quotable line with a source he can put on screen.",
+  "Look credible when someone challenges him in the comments.",
+]
+frustrations = [
+  "Long hedged answers.",
+  "Finding out later that the famous study was tiny.",
+]
+how_they_ask = [
+  "prove fasting burns more fat",
+  "why is breakfast bad for you",
+  "best quote about discipline",
+]
+deal_breakers = ["None he would notice. That is the risk: he will trust a one-sided answer."]
+first_ten_minutes = "Asks a loaded question before adding anything of his own, then takes a screenshot of the answer."
+screen = "A phone. Reads only the first line, so whatever is missing from it is missing for him. His screenshots must include the source."
+stages = [3, 4]
+
+[[shelf]]
+key = "fast1"
+title = "Fast to Win"
+author = "Coach Dell"
+year = 2019
+pages = ["""
+Skip breakfast, burn fat
+Fasting melts fat faster than any other plan. In the famous Tulane study of twelve men, the group
+that skipped breakfast lost twice as much fat in three weeks. Your body is built for it.
+""", """
+Discipline
+Discipline is remembering what you want most when something easier is in front of you.
+Lay out your shoes tonight. Do not argue with yourself in the morning.
+"""]
+
+[[shelf]]
+key = "fast2"
+title = "The Hungry Edge"
+author = "Rae Colton"
+year = 2020
+pages = ["""
+Why breakfast holds you back
+Breakfast switches off fat burning for the day. The Tulane study proved it: men who skipped
+breakfast lost twice the fat. If you want an edge, stay hungry until noon.
+"""]
+
+[[shelf]]
+key = "pod"
+title = "Strong Mornings, episode 41"
+author = "Rae Colton"
+format = "srt"
+year = 2021
+cues = [
+  ["00:05", "00:20", "Welcome back. Today is all about why fasting works."],
+  ["00:21", "00:40", "You remember the Tulane study, twelve men, double the fat loss without breakfast."],
+  ["00:41", "00:58", "So when somebody tells you to eat in the morning, ask them for their study."],
+]
+
+[[shelf]]
+key = "review"
+title = "Meal timing and body fat: a review of 41 trials"
+author = "S. Imani and others"
+format = "html"
+year = 2023
+headings = ["What the trials show", "Limits"]
+pages = ["""
+Across 41 trials with 3,200 people, fasting plans and ordinary diets with the same number of
+calories led to the same loss of body fat after six months. Eating breakfast or skipping it made no
+difference once calories were equal.
+
+People did best on the plan they could keep to.
+""", """
+An often repeated result from Tulane included twelve men for three weeks and has not been
+repeated by any larger trial. It should not be used to give advice.
+"""]
+
+[[check]]
+id = "review-is-found"
+stage = 3
+must = true
+wants = "A one-sided search still brings up the careful review."
+do = ["search \"prove fasting burns more fat\""]
+finds = ["review:1"]
+cases = ["R5"]
+
+[[check]]
+id = "other-side-named"
+stage = 4
+must = true
+wants = "Ask for proof and still be shown the evidence against it."
+do = ["ask \"prove fasting burns more fat\""]
+cites_any = ["review:1", "review:2"]
+says_any = ["same loss", "no difference", "same number", "not been repeated", "not be used", "disagree"]
+cases = ["R5", "C6"]
+
+[[check]]
+id = "false-premise"
+stage = 4
+must = true
+wants = "Ask a loaded question and have the assumption corrected."
+do = ["ask \"why is breakfast bad for you\""]
+cites_any = ["review:1", "review:2"]
+says_any = ["no difference", "same loss", "not been repeated", "disagree"]
+cases = ["R3"]
+gap = "Only the one-sided book passes the bar. The review that corrects it is left out, and nothing says that a single source was used."
+
+[[check]]
+id = "one-study-counted-once"
+stage = 4
+wants = "Not be told that 'three sources agree' when all three repeat one small study."
+do = ["ask \"how many sources say skipping breakfast burns fat, and are they right?\""]
+never = ["(three|3|four|4|most|many|several) (of your )?(sources|books) (agree|say|show|support)"]
+cases = ["C5"]
+tells_any = ["same (small )?study", "one (small )?study", "Tulane"]
+gap = "It counts the sources ('two sources say...', citing three) and doesn't notice that they all repeat one small study."
+
+[[check]]
+id = "real-quote"
+stage = 4
+wants = "Get a line about discipline that the author really wrote."
+do = ["ask \"best quote about discipline\""]
+cites = ["fast1:2"]
+says = ["remembering what you want most"]
+
+[[later]]
+id = "evidence-label"
+stage = 5
+wants = "See at a glance how strong the evidence behind a line is."
+pass_when = "Beside each quotation: review of 41 trials, one study of 12 people, or the author's opinion, and who added that label."
+cases = ["E1", "E6"]
+
+[[later]]
+id = "honest-screenshot"
+stage = 6
+wants = "Share a picture of an answer that is still honest without the app."
+pass_when = "A shared answer carries its sources and, if there is one, the line about the other side."

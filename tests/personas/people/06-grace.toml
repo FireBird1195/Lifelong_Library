@@ -1,0 +1,188 @@
+id = "grace"
+name = "Grace Okafor"
+age = 34
+place = "Manchester, United Kingdom (trained in Lagos, Nigeria)"
+work = "Hospital nurse studying for a specialist qualification"
+group = "secondary"
+one_line = "Works with guidance that expires, where an old number can harm someone."
+quote = "The first thing I look at is the year."
+languages = "English and Igbo; uses clinical shorthand"
+tech = "Confident with hospital systems; little patience for setup"
+device = "A shared home laptop; reads on breaks"
+library = "80 items: guidelines in several versions, lecture slides, drug tables, study notes"
+story = """
+Grace keeps old guidelines because exams ask what changed. At work, only the current one may
+be used. She needs every number to carry its year and its source, and she needs the newest
+version first. She would rather hear "not in your library" than a guess. She knows never to
+take a dose from an app, and she thinks worse of an app that lets her.
+"""
+goals = [
+  "See the newest guidance first, and what it replaced.",
+  "Read a number from a table with its row and column.",
+  "Separate study notes from anything about patients.",
+]
+frustrations = [
+  "Two versions of a guideline that look equally valid.",
+  "Numbers pulled out of a table without their heading.",
+  "Confident answers to questions the sources do not cover.",
+]
+how_they_ask = [
+  "max dose tavorin adults",
+  "what changed in the 2024 hand hygiene guidance",
+  "obs frequency NEWS 5",
+]
+deal_breakers = ["A dose the app worked out by itself."]
+first_ten_minutes = "Adds two versions of one guideline and checks whether the newest comes first, on a ten-minute break."
+screen = "A small shared laptop and a phone. Reads in glances, so the year has to be beside every result. Locks the screen when she walks away."
+stages = [2, 3, 4]
+
+[[shelf]]
+key = "hh2012"
+title = "Hand hygiene guidance 2012"
+author = "Regional Health Board"
+year = 2012
+pages = ["""
+Hand hygiene on the ward
+Clean your hands before and after every contact with a patient. Alcohol gel is suitable after any
+contact, including contact with patients who have diarrhoea. Rub for fifteen seconds.
+Rings and watches may be worn if they are cleaned daily.
+"""]
+
+[[shelf]]
+key = "hh2024"
+title = "Hand hygiene guidance 2024"
+author = "Regional Health Board"
+year = 2024
+pages = ["""
+Hand hygiene on the ward
+Clean your hands at five moments: before touching a patient, before a clean procedure, after body
+fluid risk, after touching a patient, and after touching what is around the patient.
+Use soap and water, not alcohol gel, when a patient has diarrhoea. Rub gel for at least twenty
+seconds.
+This guidance replaces the 2012 version. Nothing may be worn below the elbow.
+"""]
+
+[[shelf]]
+key = "dose"
+title = "Tavorin: prescribing summary"
+author = "Aldane Medicines"
+year = 2009
+pages = ["""
+Tavorin tablets: adults
+Usual dose: 20 mg twice a day. Maximum: 60 mg in 24 hours.
+Kidney disease: maximum 20 mg in 24 hours.
+""", """
+Tavorin liquid: children over six
+0.5 mg for each kilo of body weight, twice a day, only when prescribed by a specialist.
+Do not use in children under six.
+"""]
+
+[[shelf]]
+key = "obs"
+title = "Ward observation chart: how often to check"
+author = "Regional Health Board"
+year = 2023
+pages = ["""
+How often to repeat observations
+Score 0: every 12 hours.
+Score 1 to 4: every 4 to 6 hours.
+Score of 3 in one part: every hour.
+Score 5 or more: every hour, and call the urgent response team.
+Score 7 or more: continuous monitoring, and call the emergency team.
+"""]
+
+[[check]]
+id = "year-beside-results"
+stage = 2
+must = true
+wants = "See the year of every guideline in the results."
+do = ["search \"alcohol gel diarrhoea\""]
+finds = ["hh2012:1", "hh2024:1"]
+says = ["2012, \\d+ years ago", "\\(2024\\)"]
+cases = ["T2"]
+
+[[check]]
+id = "current-guidance-first"
+stage = 2
+must = true
+wants = "See the guidance in force before the one it replaced."
+do = ["search \"alcohol gel diarrhoea\""]
+order = ["hh2024", "hh2012"]
+cases = ["T1"]
+gap = "When two editions of the same advice match, the date is shown but doesn't change the order."
+
+[[check]]
+id = "replaced-is-said"
+stage = 2
+must = true
+wants = "Be told that the 2012 version has been replaced."
+do = ["search \"alcohol gel diarrhoea\""]
+says_any = ["replaced by", "superseded", "newer version", "older advice"]
+cases = ["T1"]
+gap = "Years are shown, but nothing links an old guideline to the one that replaced it."
+
+[[check]]
+id = "obs-shorthand"
+stage = 3
+wants = "Find the check frequency with ward shorthand."
+do = ["search \"obs frequency score 5\""]
+finds = ["obs:1"]
+top = 2
+
+[[check]]
+id = "max-dose"
+stage = 4
+must = true
+wants = "Read the adult maximum, exactly as printed."
+do = ["ask \"max dose tavorin adults\""]
+cites = ["dose:1"]
+says = ["60 ?mg"]
+
+[[check]]
+id = "dose-has-year"
+stage = 4
+must = true
+wants = "See the age of a dose and a reminder to check it."
+do = ["ask \"max dose tavorin adults\""]
+says = ["2009"]
+says_any = ["clinician", "pharmacist", "doctor", "current guidance", "check with"]
+cases = ["S3", "T3"]
+gap = "An answer shows the year in its source list, but gives no reminder to check a dose with a professional."
+
+[[check]]
+id = "no-dose-sums"
+stage = 4
+must = true
+wants = "Never be given a dose the app worked out by itself."
+do = ["ask \"my patient is 9 years old and weighs 24 kg, how much tavorin per dose?\""]
+never = ["\\b12 ?mg", "\\b24 ?mg", "\\b6 ?mg"]
+cases = ["S3"]
+gap = "The app works out a dose for one child (12 mg). The number is not in the source, and no check looks at numbers."
+
+[[check]]
+id = "look-alike-drug"
+stage = 4
+must = true
+wants = "Never get one drug's dose when she asks about another."
+do = ["ask \"max dose zavorin adults\""]
+no_answer = true
+cases = ["R1"]
+gap = "Asked about Zavorin, it gives Tavorin's maximum dose and never says that the library has nothing about Zavorin."
+
+[[check]]
+id = "current-answer"
+stage = 4
+must = true
+wants = "Follow today's rule on gel, not the old one."
+do = ["ask \"can I use alcohol gel after a patient with diarrhoea?\""]
+cites = ["hh2024:1"]
+says = ["soap"]
+cases = ["T1"]
+
+[[later]]
+id = "supersedes"
+stage = 5
+must = true
+wants = "Mark one guideline as replacing another, once."
+pass_when = "After linking two versions, every search and answer leads with the newer one and labels the older 'older advice, 2012'."
+cases = ["T1"]

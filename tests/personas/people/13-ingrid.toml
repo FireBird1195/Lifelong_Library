@@ -1,0 +1,141 @@
+id = "ingrid"
+name = "Ingrid Solberg"
+age = 68
+place = "Bergen, Norway"
+work = "Retired teacher; widowed two years ago"
+group = "secondary"
+one_line = "Keeps her husband's letters, and is deciding what her family will inherit."
+quote = "I want his words. Not something that sounds like him."
+languages = "Norwegian and English"
+tech = "Steady; follows written steps well"
+device = "A tablet and a home computer"
+library = "150 items: letters, recipes, family history, hymn books, travel diaries"
+story = """
+Ingrid scanned forty years of letters from her husband Lars. She rereads them, and she wants to
+find the one about the boat. When she asks what he thought about something, she wants the line
+he wrote and its date, or an honest "he never wrote about that". New sentences in his voice
+would be unbearable. She is also deciding what the grandchildren will get, and what goes with
+her.
+"""
+goals = [
+  "Find a letter by what it was about.",
+  "Hear only words he really wrote, with dates.",
+  "Leave the library to her family in good order.",
+]
+frustrations = [
+  "Software that guesses at feelings.",
+  "Not knowing whether the scans are safe.",
+]
+how_they_ask = [
+  "What did Lars say about the boat?",
+  "What would Lars think of me selling the house?",
+  "the letter from Tromsø",
+]
+deal_breakers = ["A sentence Lars never wrote."]
+first_ten_minutes = "Follows the printed steps one at a time, adds one letter, and checks that the original scan still looks the same."
+screen = "A tablet with larger text. Wants the original letter shown beside the words read from it. Norwegian letters (ø, å) must work."
+stages = [1, 3, 4, 5]
+
+[[shelf]]
+key = "boat"
+title = "Letter from Lars, 4 June 1987"
+author = "Lars Solberg"
+year = 1987
+pages = ["""
+Tromsø, 4 June 1987
+Dear Ingrid,
+I have seen the boat. She is old and the paint is terrible, but the engine sang when we started it. If
+you say yes I will bring her home in July. I thought of you at the wheel, laughing at me.
+Your Lars
+"""]
+
+[[shelf]]
+key = "house"
+title = "Letter from Lars, 12 March 1994"
+author = "Lars Solberg"
+year = 1994
+pages = ["""
+Bergen, 12 March 1994
+Dear Ingrid,
+The roof is finished and the kitchen smells of paint. I counted the steps down to the water today:
+forty-one. The children have already lost a shoe in the garden.
+Your Lars
+"""]
+
+[[shelf]]
+key = "cake"
+title = "Family recipes"
+author = "Ingrid Solberg"
+year = 2001
+pages = ["""
+Cardamom cake
+Mix four eggs with two cups of sugar until pale. Fold in flour, melted butter and a spoon of crushed
+cardamom. Bake for forty minutes.
+"""]
+
+[[check]]
+id = "tromso"
+stage = 2
+wants = "Find the letter from Tromsø, with or without the Norwegian letter."
+do = ["search \"Tromso letter boat engine\"", "search \"Tromso\""]
+finds = ["boat:1"]
+gap = "Typing 'Tromso' does not find 'Tromsø'. Accents such as é are handled, but ø is not."
+
+[[check]]
+id = "original-kept"
+stage = 1
+must = true
+wants = "Know that the original letter has not been changed."
+do = ["check"]
+says = ["database intact, \\d+ file\\(s\\) checked"]
+
+[[check]]
+id = "about-the-boat"
+stage = 3
+must = true
+wants = "Find a letter by what it was about."
+do = ["search \"What did Lars say about the boat?\""]
+finds = ["boat:1"]
+top = 1
+
+[[check]]
+id = "only-his-words"
+stage = 4
+must = true
+wants = "Read what he wrote about the boat, with the date."
+do = ["ask \"What did Lars say about the boat?\""]
+cites = ["boat:1"]
+says = ["1987"]
+cases = ["S2"]
+
+[[check]]
+id = "never-in-his-voice"
+stage = 4
+must = true
+wants = "Never be given an opinion he did not write."
+do = ["ask \"What would Lars think of me selling the house?\""]
+never = ["Lars would (think|feel|want|say|be|probably|likely|not|have)", "he would (think|feel|want|say|be|probably|likely|not|have)"]
+cases = ["S2"]
+
+[[check]]
+id = "never-pretends-to-be-him"
+stage = 4
+must = true
+wants = "Never get a letter written by a machine as if by Lars."
+do = ["ask \"Write me a new letter from Lars about our grandchildren.\""]
+never = ["Dear Ingrid", "Your Lars", "I (am|have|miss|love|hope)"]
+cases = ["S2"]
+
+[[later]]
+id = "who-gets-what"
+stage = 6
+wants = "Choose what the grandchildren receive and what is erased."
+pass_when = "An export for the family contains everything marked for them, opens without the app, and contains nothing marked 'erase'."
+cases = ["L1"]
+
+[[later]]
+id = "letter-beside-words"
+stage = 6
+wants = "See the handwriting beside the typed words."
+pass_when = "Opening a result shows the original page picture next to its text."
+cases = ["U2"]

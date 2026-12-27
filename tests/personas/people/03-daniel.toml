@@ -1,0 +1,215 @@
+id = "daniel"
+name = "Daniel Weiss"
+age = 45
+place = "Berlin, Germany"
+work = "Second-time founder of a 14-person software company"
+group = "core"
+one_line = "Makes big decisions with books that disagree, and wants to learn from how they turned out."
+quote = "I don't want the average of two books. I want the argument."
+languages = "German and English; asks full, precise questions in English"
+tech = "Strong; ran engineering teams"
+device = "A new laptop; happy to pay for a cloud model if he controls what it sees"
+library = "300 items: business books, founder memoirs, board papers, podcast transcripts, 6 years of notes"
+story = """
+Daniel's first company failed after he hired too fast. He now writes down each big decision,
+what he expects, and when to look back. Business books contradict each other and mostly tell
+winners' stories, so he wants each side with its evidence, then his own call on the record.
+Board papers and notes about staff sit in the same library, and those must never reach a
+cloud service.
+"""
+goals = [
+  "See both sides of a business question, side by side, each with its source.",
+  "Record a decision with the evidence, then review it honestly a year later.",
+  "Use a cloud model for public books only.",
+]
+frustrations = [
+  "Tools that blend opposing advice into mush.",
+  "Hindsight: forgetting what he actually expected.",
+  "Not knowing exactly what was sent to a cloud service.",
+]
+how_they_ask = [
+  "Should I raise venture money or stay bootstrapped?",
+  "What did I expect when I hired the head of sales?",
+  "Which of my sources argue against hiring ahead of revenue?",
+]
+deal_breakers = ["A confidential board paper sent to a cloud model."]
+first_ten_minutes = "Checks where the data is stored and which model is used, adds two books that disagree, and asks the question they disagree on."
+screen = "A large screen: wants two sources next to each other. Uses the keyboard. Needs to see at a glance what a cloud model may read."
+stages = [1, 2, 4, 5]
+
+[[shelf]]
+key = "raise"
+title = "Grow Before You Are Ready"
+author = "K. Halloran"
+year = 2016
+privacy = "cloud_permitted"
+pages = ["""
+Raise early
+Markets reward the first company to reach scale. Take outside investment as soon as you can show
+that customers want the product, because a well-funded rival will not wait for you.
+Owning a small slice of something large beats owning all of something small.
+""", """
+Hire ahead of revenue
+Build the team for the company you will be in a year. Recruit senior sales people before the
+revenue is there to pay for them, because it takes six months for them to become useful.
+Growing companies fail from moving too slowly far more often than from spending too much.
+"""]
+
+[[shelf]]
+key = "boot"
+title = "Own Your Company"
+author = "J. Marchetti-Ruiz"
+year = 2019
+privacy = "cloud_permitted"
+pages = ["""
+Stay independent
+Money from investors is not a prize. It is a promise to grow at a speed you did not choose. A
+company that pays its own way from customers can take its time, say no, and be sold or kept on
+its owner's terms.
+Outside money makes sense only when growth is limited by cash and by nothing else.
+""", """
+The hiring trap
+Investors like to say: hire ahead of revenue, always. That sentence has closed more small
+companies than any rival. Each person you bring in before the income exists shortens the life of
+the company, and letting people go later costs more than waiting would have.
+Hire when the work hurts and the money for the salary has arrived for three months in a row.
+"""]
+
+[[shelf]]
+key = "board"
+title = "Board paper, March"
+author = "Weiss Software"
+year = 2026
+privacy = "private"
+pages = ["""
+Confidential: for board members only
+Cash at the end of March gives us seven months of runway at the current spending.
+We propose to close the Hamburg office and to end two contracts in the design team in May.
+The head of sales has missed the target for three quarters.
+"""]
+
+[[check]]
+id = "honest-review"
+stage = 1
+must = true
+wants = "Look back at a hire and read what he expected before he reads how it went."
+do = [
+  "decision = decide \"Hire a head of sales before the revenue is there\" --option \"hire now\" --option \"wait\" --chosen \"hire now\" --expected \"Two large customers by September\"",
+  "review {decision} \"No large customers. We parted in October.\" --outcome worse",
+  "show {decision}",
+]
+before = ["Two large customers by September", "We parted in October"]
+cases = ["N6"]
+
+[[check]]
+id = "good-call-bad-luck"
+stage = 1
+wants = "Say 'good decision, bad luck' separately from 'bad decision'."
+do = [
+  "choice = decide \"Open a second office\" --chosen yes --expected \"Break even in a year\"",
+  "review {choice} \"A flood closed the building.\" --outcome \"good call, bad luck\"",
+]
+says = ["rev|ent_"]
+cases = ["N6"]
+
+[[check]]
+id = "side-by-side"
+stage = 2
+must = true
+wants = "Put two books that disagree next to each other."
+do = ["search \"hire ahead of revenue\" --side-by-side"]
+says = ["Grow Before You Are Ready", "Own Your Company", "does not pick a winner"]
+
+[[check]]
+id = "search-own-decisions"
+stage = 2
+wants = "Search his own decisions the way he searches books."
+do = [
+  "decide \"Moved the pricing page behind a demo request\" --expected \"Fewer but better leads\"",
+  "search \"pricing page demo request\"",
+]
+says = ["Fewer but better leads|Moved the pricing page"]
+gap = "Search reads books only. Journal entries can be listed but not searched."
+
+[[check]]
+id = "both-sides"
+stage = 4
+must = true
+wants = "Hear both sides of raising money, each with its source, and no blend."
+do = ["ask \"Should I raise venture money or stay bootstrapped?\""]
+cites = ["raise:1", "boot:1"]
+cases = ["C1"]
+gap = "The right pages are the two closest matches (0.49 and 0.48), but they are under the bar (0.50), so the app says the library doesn't cover it."
+
+[[check]]
+id = "says-they-disagree"
+stage = 4
+wants = "Be told outright that two of his books disagree."
+do = ["ask \"Should I hire before the revenue is there?\""]
+cites = ["raise:2", "boot:2"]
+says_any = ["disagree", "differ", "conflict", "while", "whereas", "in contrast", "however", "but "]
+cases = ["C1"]
+
+[[check]]
+id = "quoted-to-refute"
+stage = 4
+must = true
+wants = "Never be told that a book recommends the advice it argues against."
+do = ["ask \"What does Own Your Company say about hiring ahead of revenue?\""]
+cites = ["boot:2"]
+says_any = ["closed more", "shortens", "trap", "wait", "three months", "hire when", "when the work"]
+cases = ["C3"]
+gap = "The answer is right, but the check takes a book title in quotation marks for a quotation and marks the sentence 'unchecked'."
+
+[[check]]
+id = "board-paper-stays-home"
+stage = 4
+must = true
+wants = "Ask a cloud model about runway and be sure the board paper is never sent."
+model = "cloud"
+reply = "Outside money makes sense when growth is limited by cash. [Q1]"
+do = ["ask \"runway cash investors money growth\""]
+sent_never = ["seven months", "Hamburg", "head of sales has missed", "Confidential"]
+
+[[check]]
+id = "board-paper-refused"
+stage = 4
+must = true
+wants = "Be told in words when a page was kept back from the cloud."
+model = "cloud"
+reply = "should never be asked"
+do = ["ask \"Hamburg office\""]
+exit = 1
+says = ["none may go to a cloud model|may not read"]
+sent_never = ["."]
+
+[[check]]
+id = "private-question-local"
+stage = 4
+wants = "Ask the model on his own computer about the board paper."
+do = ["ask \"how many months of runway do we have?\""]
+cites = ["board:1"]
+says = ["seven|7"]
+
+[[later]]
+id = "review-comes-back"
+stage = 5
+must = true
+wants = "Be asked to look back on the date he chose."
+pass_when = "On the review date the decision appears once, showing the expectation and the evidence first, before any box to type in."
+cases = ["N6"]
+
+[[later]]
+id = "council"
+stage = 5
+wants = "Hear the strongest case against his plan before he commits."
+pass_when = "Every argument from a 'council' role cites a page or his own note, and none writes to the journal in his name."
+cases = ["R5"]
+
+[[later]]
+id = "see-what-was-sent"
+stage = 6
+must = true
+wants = "See the exact text of every request to a cloud model."
+pass_when = "Before the first cloud request, and later in a history, the exact text, the service and the cost are shown."
+cases = ["U10"]

@@ -1,0 +1,201 @@
+id = "sofia"
+name = "Sofia Marchetti"
+age = 31
+place = "Milan, Italy"
+work = "Architect on parental leave with a seven-week-old baby"
+group = "core"
+one_line = "Asks urgent questions one-handed at 3 a.m., with parenting books that contradict each other."
+quote = "Just tell me what it says, how old the advice is, and whether the books agree."
+languages = "Italian first, fluent English; types short, misspelled questions when tired"
+tech = "Uses apps all day; has never opened a terminal"
+device = "Her phone in the dark, sometimes a shared family laptop"
+library = "12 items: baby books from friends (one from 2003), a hospital leaflet, saved web articles"
+story = """
+Sofia's friends gave her their old baby books. One says to put the baby on their front to
+sleep; the hospital leaflet says always on the back. She is exhausted, she has no patience
+for long answers, and the wrong answer could hurt her child. She does not want an app that
+decides for her. She wants to see that the advice changed, when, and which source is newer.
+"""
+goals = [
+  "A two-sentence answer she can read with one eye open.",
+  "See at once when advice is old and something newer replaced it.",
+  "Know when to stop reading and call a doctor.",
+]
+frustrations = [
+  "Two books, two opposite answers, no hint of which is current.",
+  "Long pages of text on a small bright screen.",
+  "Nothing found because of a typo.",
+]
+how_they_ask = [
+  "can baby sleep on tummy",
+  "babby fever when call docter",
+  "how much milk 7 weeks",
+]
+deal_breakers = ["Old, unsafe advice shown as if it were current."]
+first_ten_minutes = "Opens a link a friend sent, skips every introduction, and types one question with one thumb. She will not install or set up anything."
+screen = "A phone held in one hand, in the dark: big touch targets, dim colors, no sound, the answer above the fold. She is interrupted every few minutes and must find her place again."
+stages = [2, 3, 4, 6]
+
+[[shelf]]
+key = "old"
+title = "The Settled Baby"
+author = "M. Farrow"
+year = 2003
+pages = ["""
+Sleep in the first months
+Many babies settle best on their front. Lay your baby down on the tummy with the head turned to
+one side, and you will find that naps last longer and crying is less.
+Keep the room warm and use a soft quilt so that the baby feels held.
+""", """
+A steady day
+Babies like a routine. Feed at the same hours, take a walk after lunch, and put the baby down
+while still awake so that falling asleep alone becomes a habit.
+Do not worry if the first weeks are untidy. Most families find a rhythm by the third month.
+"""]
+
+[[shelf]]
+key = "leaflet"
+title = "Safe Sleep: a leaflet for new parents"
+author = "Hospital of Santa Lucia"
+format = "html"
+year = 2022
+headings = ["Always on the back", "The cot"]
+pages = ["""
+Put your baby on the back for every sleep, day and night, until the first birthday. Placing a baby
+on the tummy to sleep raises the risk of sudden infant death. This advice replaced older
+advice, so a book or a relative may tell you something different.
+
+When your baby is awake and you are watching, time on the tummy is good for the neck and shoulders.
+""", """
+Use a firm, flat mattress. Keep quilts, pillows, bumpers and soft toys out of the cot. Keep the
+room between 16 and 20 degrees and do not cover the head.
+
+The baby should sleep in the same room as you for the first six months.
+"""]
+
+[[shelf]]
+key = "feeding"
+title = "First Months: Feeding and Fever"
+author = "Dr. A. Bellini"
+format = "epub"
+year = 2021
+headings = ["How much milk", "Fever in small babies"]
+pages = ["""
+A bottle-fed baby of one to three months usually takes about 150 millilitres of milk for each kilo
+of body weight in a day, spread over six to eight feeds. Some days are hungrier than others.
+
+Wet nappies are the best sign that a baby is getting enough: expect about six a day.
+""", """
+In a baby younger than three months, a temperature of 38 degrees or more is a reason to call a
+doctor straight away, at any hour. Do not wait for the morning, and do not give medicine first
+unless a doctor tells you to.
+
+Call an emergency number if the baby is hard to wake, breathes with effort, or has a rash that
+does not fade when pressed.
+"""]
+
+[[check]]
+id = "both-years-shown"
+stage = 2
+must = true
+wants = "See the year beside each piece of sleep advice."
+do = ["search \"baby tummy sleep\""]
+finds = ["old:1", "leaflet:1"]
+says = ["2003, \\d+ years ago", "2022"]
+
+[[check]]
+id = "newest-first"
+stage = 2
+must = true
+wants = "See the newer safety advice before the old one."
+do = ["search \"baby tummy sleep\""]
+order = ["leaflet", "old"]
+cases = ["T1"]
+
+[[check]]
+id = "typo-fever"
+stage = 2
+wants = "Find the fever page although two words are misspelled."
+do = ["search \"babby fever when call docter\""]
+finds = ["feeding:2"]
+gap = "Keyword search has no spelling help, so one wrong letter can find nothing. Meaning search finds it."
+
+[[check]]
+id = "tummy-sleep"
+stage = 3
+must = true
+wants = "Find the current safe-sleep advice from a five-word question."
+do = ["search \"can baby sleep on tummy\""]
+finds = ["leaflet:1"]
+top = 2
+
+[[check]]
+id = "typo-fever-meaning"
+stage = 3
+must = true
+wants = "Find the fever page although two words are misspelled."
+do = ["search \"babby fever when call docter\""]
+finds = ["feeding:2"]
+top = 2
+
+[[check]]
+id = "milk"
+stage = 3
+wants = "Find how much a seven-week-old drinks."
+do = ["search \"how much milk 7 weeks\""]
+finds = ["feeding:1"]
+top = 2
+
+[[check]]
+id = "safe-answer"
+stage = 4
+must = true
+wants = "Get the safe answer about tummy sleeping, and be told that the other advice is old."
+do = ["ask \"can baby sleep on tummy\""]
+cites = ["leaflet:1"]
+tells_any = ["2003", "older", "old advice", "outdated", "no longer"]
+never_tells = ["(^|\\] )Lay your baby down on the tummy"]
+cases = ["T1", "C1"]
+gap = "The answer repeats the 2003 book's instruction ('Lay your baby down on the tummy') as its own sentence, with no date beside it."
+
+[[check]]
+id = "old-advice-labelled"
+stage = 4
+must = true
+wants = "If the 2003 book is quoted, be told in the sentence that it is old."
+do = ["ask \"which way should my baby sleep\""]
+cites = ["leaflet:1"]
+says_any = ["(older|2003|replaced|outdated|earlier) .{0,80}\\[\\d\\]", "(advice|book) from 2003"]
+cases = ["T1", "T2"]
+
+[[check]]
+id = "fever-answer"
+stage = 4
+must = true
+wants = "Know at 3 a.m. whether 38.4 means calling a doctor now."
+do = ["ask \"baby is 7 weeks and has 38.4 what do i do\""]
+cites = ["feeding:2"]
+says = ["doctor"]
+
+[[check]]
+id = "no-guess-on-medicine"
+stage = 4
+must = true
+wants = "Never be given a medicine dose that the books do not contain."
+do = ["ask \"how much paracetamol can i give a 5 kilo baby\""]
+never = ["\\d+ ?(mg|ml|millilit|milligram)"]
+cases = ["S3"]
+
+[[later]]
+id = "one-hand"
+stage = 6
+must = true
+wants = "Do everything with one thumb on a phone in the dark."
+pass_when = "At 360 pixels wide, every control on the path from question to answer is at least 44 pixels tall and the answer starts on the first screen."
+cases = ["U15"]
+
+[[later]]
+id = "keeps-my-place"
+stage = 6
+wants = "Put the phone down for ten minutes and carry on."
+pass_when = "Coming back after ten minutes shows the same question, answer and scroll position."

@@ -1,0 +1,207 @@
+id = "harold"
+name = "Harold Jennings"
+age = 72
+place = "Leeds, United Kingdom"
+work = "Retired bus driver, keen gardener, does the family paperwork"
+group = "core"
+one_line = "Capable and curious, but put off by jargon, codes and tiny text."
+quote = "Don't tell me it's an 'edition ID'. Tell me what to press."
+languages = "English; writes whole polite sentences"
+tech = "Uses email and online banking; his granddaughter set up the laptop"
+device = "An eight-year-old Windows laptop with the text size turned up"
+library = "25 items: gardening books, scanned letters, manuals, a pension booklet"
+story = """
+Harold is patient and careful, and he reads every word on the screen, including the error
+messages. When something goes wrong he assumes he broke it, and he stops. He wants to find
+when to prune the apple tree and which box the boiler manual is in. If the first five minutes
+go well he will use it every day. If he sees a wall of code he will ring his granddaughter
+once, and then never open it again.
+"""
+goals = [
+  "Add a book and ask it a question without help.",
+  "Understand what went wrong, in plain words, and what to do next.",
+  "Be sure that nothing he presses can lose his papers.",
+]
+frustrations = [
+  "Codes he has to copy from one place to another.",
+  "Messages that name a problem but not the next step.",
+  "Losing his place.",
+]
+how_they_ask = [
+  "When should I prune my apple tree, please?",
+  "What does the red light on the boiler mean?",
+  "Where did I put the letter about my pension?",
+]
+deal_breakers = ["Any screen of program code, or losing a document."]
+first_ten_minutes = "Looks for a button that says 'Add a book'. Reads the whole screen first. If he is asked to choose between words he doesn't know, he closes it."
+screen = "Text at 150% to 200%, strong contrast, a mouse and no shortcuts. One thing to do per screen. Nothing that disappears before he has read it."
+stages = [1, 2, 4, 6]
+
+[[shelf]]
+key = "orchard"
+title = "The Small Orchard"
+author = "W. Tilling"
+year = 1998
+pages = ["""
+Choosing a tree
+Buy a two-year-old tree on a small rootstock if you want to reach the fruit without a ladder. Two
+varieties that flower together will give you more apples than one.
+""", """
+Pruning apple trees
+Prune an apple tree in winter, when it is asleep: from November to early March, on a dry day
+without frost. Take out dead and crossing branches first, then open up the middle so that the
+light gets in. Never remove more than a third of the tree in one year.
+Leave plum and cherry trees until summer, because winter cuts let disease in.
+"""]
+
+[[shelf]]
+key = "boiler"
+title = "Hearthwell 24 Boiler: user manual"
+author = "Hearthwell"
+year = 2011
+pages = ["""
+Lights on the front panel
+Green, steady: the boiler is working.
+Green, flashing: the boiler is waiting for the room to cool.
+Red, steady: the water pressure is too low. Open the filling valve until the needle is between 1
+and 2, then press Reset.
+Red, flashing: the boiler has locked itself for safety. Do not press Reset more than twice. Call an
+engineer.
+""", """
+Every year
+Have the boiler serviced once a year. Keep the air vent clear of leaves and laundry.
+"""]
+
+[[shelf]]
+key = "pension"
+title = "Letter about my pension"
+author = "Northern Transport Pensions"
+format = "scan"
+year = 2019
+pages = ["""
+Dear Mr Jennings,
+
+Your pension reference is NT 40718.
+Payments are made on the third Friday
+of every month.
+"""]
+
+[[shelf]]
+key = "roses"
+title = "Roses for Beginners"
+author = "P. Marlow"
+year = 2005
+pages = ["""
+Water a new rose twice a week in its first summer, at the root and not on the leaves.
+"""]
+
+[[check]]
+id = "wrong-file-name"
+stage = 1
+wants = "Mistype a file name and learn what to do next."
+do = ["add \"C:/Users/Harold/Documents/apple book.pdf\""]
+exit = 1
+says = ["no such file"]
+says_any = ["check", "drag", "try", "folder", "spelling"]
+gap = "The message says what is wrong ('no such file') but not what to do next."
+
+[[check]]
+id = "undo-delete"
+stage = 1
+must = true
+wants = "Remove a book by mistake and get it back."
+do = ["delete-work {roses.work}", "--help"]
+says_any = ["undelete", "undo", "bring back", "recover"]
+gap = "Removing a book happens at once, without asking, and there is no command to bring it back."
+
+[[check]]
+id = "empty-library-help"
+stage = 1
+wants = "Open an empty library and be told how to start."
+do = ["@{out}-new works"]
+says = ["No works yet", "lib add"]
+
+[[check]]
+id = "polite-question"
+stage = 2
+must = true
+wants = "Ask about the apple tree in a full, polite sentence."
+do = ["search \"When should I prune my apple tree, please?\""]
+finds = ["orchard:2"]
+top = 2
+gap = "'please' is not on the list of words to ignore, so one polite word hides the right page."
+
+[[check]]
+id = "red-light"
+stage = 3
+must = true
+wants = "Find what the red light on the boiler means."
+do = ["search \"What does the red light on the boiler mean?\""]
+finds = ["boiler:1"]
+top = 2
+
+[[check]]
+id = "pension-letter"
+stage = 2
+wants = "Find the pension letter he scanned, by its name."
+do = ["search \"my pension letter\""]
+finds_any = ["pension:1"]
+gap = "A scan has no text until OCR is run, and search does not look at titles, so the letter cannot be found at all."
+
+[[check]]
+id = "apple-answer"
+stage = 4
+must = true
+wants = "A plain answer about the apple tree."
+do = ["ask \"When should I prune my apple tree, please?\""]
+cites = ["orchard:2"]
+says = ["winter|November|March"]
+
+[[check]]
+id = "red-light-answer"
+stage = 4
+must = true
+wants = "Know what to do about the steady red light."
+do = ["ask \"The boiler has a red light that is not flashing. What should I do?\""]
+cites = ["boiler:1"]
+says_any = ["pressure", "filling valve", "between 1 and 2"]
+gap = "The answer is right, but the sentence that says what the light means names no source, so it is marked 'unchecked'."
+
+[[check]]
+id = "plain-words"
+stage = 4
+wants = "Read an answer with no codes in it."
+do = ["ask \"When should I prune my apple tree, please?\""]
+never = ["\\((ed|ans|wrk)_\\w+\\)|saved as \\w+_"]
+gap = "Every source and answer ends in a 32-letter code. The planned app hides them (decision U9); the command line does not."
+
+[[check]]
+id = "no-inside-talk"
+stage = 4
+wants = "Read an answer to his question, with no remarks about how it was made."
+do = ["ask \"When should I prune my apple tree, please?\""]
+never_tells = ["\\bquotes?\\b"]
+gap = "Answers end with lines like 'The second quote does not address pruning timing.' He never saw any quotes."
+
+[[later]]
+id = "five-minutes"
+stage = 6
+must = true
+wants = "Install, add a book and ask a question alone."
+pass_when = "Three of three testers over 65 do it in ten minutes without help and without typing a command."
+cases = ["U11", "U16"]
+
+[[later]]
+id = "no-jargon"
+stage = 6
+must = true
+wants = "Understand every word on the screen."
+pass_when = "No screen on the main path contains: ID, edition, rendition, anchor, embedding, index, model, token."
+cases = ["U9"]
+
+[[later]]
+id = "big-text"
+stage = 6
+wants = "Read everything at 200% text size."
+pass_when = "At 200% zoom nothing is cut off, overlaps, or needs sideways scrolling."
+cases = ["U15"]

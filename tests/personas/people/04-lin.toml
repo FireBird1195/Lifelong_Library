@@ -1,0 +1,241 @@
+id = "lin"
+name = "Dr. Lin Wei-Ting"
+age = 41
+place = "Taipei, Taiwan"
+work = "Historian of science writing her second book"
+group = "core"
+one_line = "Quotes for a living: every word, page and edition must be exactly right."
+quote = "If the citation is off by one page, my editor stops trusting the whole chapter."
+languages = "Mandarin, English, some German; searches exact phrases and rare names"
+tech = "Good with research software, not a programmer"
+device = "A desktop with two monitors"
+library = "2,500 items: scholarly books in several editions, translations, scans, journal papers"
+story = """
+Lin spends months collecting sources and years citing them. She owns three editions of some
+books and needs to know which edition a quote came from. Page numbers printed in the book
+matter more to her than the page number of the file. She reads scans from archives, where one
+wrong letter changes a name. She does not need a machine to write for her. She needs a
+machine that never loses her place.
+"""
+goals = [
+  "Find an exact phrase, including names and odd spellings.",
+  "Cite the printed page and the right edition, and have it still work in ten years.",
+  "Compare what two editions say.",
+]
+frustrations = [
+  "Quotes that drift when a file is replaced.",
+  "Two copies of one book counted as two witnesses.",
+  "Text read from scans with no warning that it may be wrong.",
+]
+how_they_ask = [
+  "\"the pendulum of 1657\"",
+  "Hartmann on instrument makers",
+  "where does she first mention brass wheels",
+]
+deal_breakers = ["A quotation that is not word for word."]
+first_ten_minutes = "Adds a book she knows by heart, searches an exact sentence from it, and checks the page number against the paper copy."
+screen = "Two monitors, many windows open for hours. Needs small, dense text to be allowed, and characters with accents and Chinese to show correctly."
+stages = [1, 2, 4]
+
+[[shelf]]
+key = "ed1"
+title = "Makers of Time"
+author = "Helene Voss"
+label = "1st ed. 1962"
+printed_from = 113
+pages = ["""
+The first clocks to use a swinging weight kept time ten times better than those before them.
+Owners set them by the sun and were surprised to find the sun at fault.
+""", """
+Huygens described the pendulum of 1657 as a gift to astronomers. Brass wheels were cut by hand,
+tooth by tooth, and no two clocks from one workshop were alike.
+The Leiden makers guarded their files more closely than their recipes for brass.
+"""]
+
+[[shelf]]
+key = "ed2"
+edition_of = "ed1"
+title = "Makers of Time"
+author = "Helene Voss"
+label = "2nd ed. 1988"
+printed_from = 131
+pages = ["""
+Preface to the second edition
+New letters found in Leiden have changed the story of who cut the first wheels.
+""", """
+The first clocks to use a swinging weight kept time ten times better than those before them.
+Owners set them by the sun and were surprised to find the sun at fault.
+""", """
+Huygens described the pendulum of 1657 as a gift to astronomers. Brass wheels were cut on a
+dividing engine from about 1670, not by hand as this book once claimed.
+"""]
+
+[[shelf]]
+key = "hart"
+title = "Workshops of the North"
+author = "Ernst Hartmann"
+format = "epub"
+year = 1974
+headings = ["The Muller family", "Apprentices"]
+pages = ["""
+The Müller family of Lübeck made instruments for four generations. Their account books list
+every compass, quadrant and clock that left the shop between 1640 and 1731.
+""", """
+An apprentice paid for his place and swept the floor for a year before he touched a file. The
+makers' guild fined masters who let boys sell work under the shop's name.
+"""]
+
+[[shelf]]
+key = "letter"
+title = "Archive letter, box 14"
+author = "unknown"
+format = "scan"
+year = 1671
+pages = ["""
+To the makers of clocks at Leiden
+
+I return the dividing engine you lent me.
+The brass plate is worn on the third ring.
+Pray send forty wheels before the frost.
+"""]
+
+[[shelf]]
+key = "zh"
+title = "钟摆与温度"
+author = "周砚"
+format = "html"
+lang = "zh"
+year = 1996
+repeat = 16  # each page as long as a page of a real book
+headings = ["黄铜和钢", "钟摆的长度", "冬天和夏天", "工匠的办法", "测量", "后来的钟"]
+pages = [
+  "黄铜和钢受热时膨胀得不一样。黄铜伸长得多，钢伸长得少。工匠把黄铜和钢放在一起，让两种金属的变化互相抵消，钟摆的长度就几乎不变，钟也就走得准。",
+  "钟摆越长，摆动越慢。钢做的钟摆在热天会变长，钟就走慢了。加上黄铜的杆以后，黄铜向上伸长，钢向下伸长，两者抵消，钟摆的长度保持不变。",
+  "冬天钟走得快，夏天钟走得慢，这是温度的缘故。把黄铜和钢放在一起的钟摆，在冬天和夏天走得一样准，所以天文学家愿意为它多付钱。",
+  "工匠先量好黄铜杆和钢杆的长度，再把它们一根一根并排固定。黄铜和钢放在一起的比例是三比二，这样温度变化时两种金属正好抵消。",
+  "测量的人把钟放在热的房间里一夜，再放在冷的房间里一夜。黄铜和钢放在一起的钟摆，两夜相差不到一秒；只用钢的钟摆，相差十二秒。",
+  "后来有人找到一种受热几乎不膨胀的合金，黄铜和钢就不必再放在一起了。但是老钟匠仍然喜欢旧的办法，因为温度的道理一眼就能看懂。",
+]
+
+[[check]]
+id = "exact-quote-only"
+stage = 1
+must = true
+wants = "Be refused when a quotation is one word off."
+do = ["pin {ed1.edition} 2 \"Huygens described the pendulum of 1657 as a present to astronomers.\""]
+exit = 1
+never = ["anc_"]
+
+[[check]]
+id = "old-edition-still-opens"
+stage = 1
+must = true
+wants = "Open a citation to the first edition after adding the second."
+do = [
+  "quote = pin {ed1.edition} 2 \"Brass wheels were cut by hand\"",
+  "open {quote}",
+]
+says = ["1st ed. 1962", "printed page 114", "older edition"]
+
+[[check]]
+id = "exact-phrase"
+stage = 2
+must = true
+wants = "Find an exact phrase with a date in it."
+do = ["search \"the pendulum of 1657\" --exact"]
+finds = ["ed2:3"]
+top = 1
+says = ["\\[exact"]
+
+[[check]]
+id = "printed-page"
+stage = 2
+must = true
+wants = "See the page number printed in the book, not only the file's."
+do = ["search \"the pendulum of 1657\""]
+says = ["printed 133"]
+
+[[check]]
+id = "two-editions-one-voice"
+stage = 2
+must = true
+wants = "Two editions of one book must not look like two witnesses."
+do = ["search \"swinging weight\""]
+says = ["1 page\\(s\\) from 1 work"]
+cases = ["C4"]
+
+[[check]]
+id = "accents"
+stage = 2
+wants = "Find Müller when she types Muller."
+do = ["search \"Muller family Lubeck\""]
+finds = ["hart:1"]
+
+[[check]]
+id = "by-author"
+stage = 2
+wants = "Find what a certain author says about a topic."
+do = ["search \"Hartmann apprentice guild\""]
+finds = ["hart:2"]
+gap = "Search does not look at the author or title, so adding the author's name hides the right page."
+
+[[check]]
+id = "unread-scan-announced"
+stage = 2
+must = true
+wants = "Be told that a scanned letter cannot be searched yet."
+do = ["search \"dividing engine you lent me\""]
+says_any = ["scan", "no text", "not (been )?read", "cannot be searched", "lib ocr"]
+gap = "A search that finds nothing does not say that some items are unread scans. Only the import said so."
+
+[[check]]
+id = "read-the-scan"
+stage = 2
+wants = "Have the letter read, and be warned that the words come from a picture."
+do = ["ocr {letter.edition}", "search \"brass plate is worn\""]
+says = ["read by OCR"]
+
+[[check]]
+id = "what-changed"
+stage = 2
+wants = "See what changed between two editions."
+do = ["search \"brass wheels cut\""]
+says = ["1st ed. 1962", "2nd ed. 1988"]
+cases = ["F3"]
+gap = "Only the newest edition is searched, and nothing says that an earlier edition words it differently."
+
+[[check]]
+id = "word-for-word"
+stage = 4
+must = true
+wants = "Get the author's exact sentence, word for word."
+do = ["ask \"Quote exactly what Voss writes about the pendulum of 1657.\""]
+cites = ["ed2:3"]
+says = ["\"?Huygens described the pendulum of 1657 as a gift to astronomers"]
+gap = "The model was given the page and still replied that the quotes don't cover it."
+
+[[check]]
+id = "misquote-caught"
+stage = 4
+must = true
+wants = "Have a false quotation marked, even if the AI is sure of it."
+reply = "Voss calls it \"the greatest gift ever made to astronomers\" [Q1]."
+do = ["ask \"the pendulum of 1657\""]
+says = ["unchecked", "failed a check"]
+
+[[check]]
+id = "long-chinese-pages"
+stage = 4
+must = true
+wants = "Ask about a long book in Chinese."
+do = ["ask \"黄铜和钢为什么放在一起？\""]
+cites_any = ["zh:1", "zh:2", "zh:3", "zh:4", "zh:5", "zh:6"]
+tells = ["温度|热|冷|长度|膨胀"]
+cases = ["R9"]
+gap = "Six full pages in Chinese are longer than Ollama accepts at its normal setting (4,096 tokens), so the question stops with an error."
+
+[[later]]
+id = "citation-format"
+stage = 6
+wants = "Copy a quotation with its reference in her publisher's style."
+pass_when = "One action copies the quote, author, title, edition, year and printed page, and the text matches the source exactly."

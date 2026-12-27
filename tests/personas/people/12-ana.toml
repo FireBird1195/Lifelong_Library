@@ -1,0 +1,153 @@
+id = "ana"
+name = "Ana Lucía Torres"
+age = 52
+place = "Mexico City, Mexico"
+work = "Investigative journalist"
+group = "stress"
+one_line = "People could be hurt if her notes leak, so 'private' has to be provable."
+quote = "Don't promise me it's private. Show me."
+languages = "Spanish and English"
+tech = "Careful and well trained in digital security; not a programmer"
+device = "An encrypted laptop that crosses borders"
+library = "900 items: interviews, leaked documents, public reports, contact notes"
+story = """
+Ana protects people who talk to her. She has to assume the laptop will one day be taken. She
+wants public reports to be searchable next to confidential interviews, with a hard wall
+between them. When a source asks to be removed, removed must mean gone, including from search,
+from backups going forward and from anything an AI has read. She tests claims before she
+trusts them.
+"""
+goals = [
+  "Prove what left the computer: ideally nothing.",
+  "Remove a source completely.",
+  "Keep an encrypted copy somewhere safe, and know it restores.",
+]
+frustrations = [
+  "Vague privacy promises.",
+  "Delete buttons that only hide.",
+]
+how_they_ask = [
+  "contracts awarded to Obras del Valle",
+  "what did the port inspector say",
+  "who else mentions the warehouse",
+]
+deal_breakers = ["One confidential line in a cloud request."]
+first_ten_minutes = "Reads the privacy page, turns off the network, and checks that everything still works. Only then adds a public report."
+screen = "Often in public places: a quick way to hide the screen, no document titles in notifications or window names, and a clear mark on confidential items."
+stages = [1, 2, 4]
+
+[[shelf]]
+key = "report"
+title = "Public contracts of the port, annual report"
+author = "Port Authority"
+year = 2024
+privacy = "cloud_permitted"
+pages = ["""
+Contracts awarded
+The dredging contract went to Obras del Valle after one bid. The warehouse at pier six was leased to
+the same company for ten years.
+The port inspector signed both papers on the same day.
+"""]
+
+[[shelf]]
+key = "interview"
+title = "Interview 17"
+author = "confidential"
+year = 2025
+privacy = "private"
+pages = ["""
+Interview 17, source called Heron
+Heron worked at the warehouse on pier six and says the port inspector visited every Friday and left
+with an envelope. Heron's sister still works there, on the night shift.
+"""]
+
+[[shelf]]
+key = "removed"
+title = "Interview 9"
+author = "confidential"
+year = 2025
+privacy = "private"
+pages = ["""
+Interview 9, source called Falcon
+Falcon kept the fuel records and gave us copies of the pages for October. Falcon asks to be
+forgotten if the case goes to court.
+"""]
+
+[[check]]
+id = "public-and-private-together"
+stage = 2
+must = true
+wants = "Search public reports and confidential interviews together, on her own computer."
+do = ["search \"warehouse pier six\""]
+finds = ["report:1", "interview:1"]
+
+[[check]]
+id = "source-removed-from-search"
+stage = 2
+must = true
+wants = "Remove a source and never see it in search again."
+do = ["delete-work {removed.work} --reason \"asked to be forgotten\"", "search \"Falcon fuel records\""]
+absent = ["removed"]
+never = ["Falcon kept"]
+
+[[check]]
+id = "source-really-gone"
+stage = 2
+must = true
+wants = "Know that a removed source cannot be read from the laptop's files."
+do = ["look-in-files \"Falcon kept the fuel records\""]
+says = ["not in any file"]
+cases = ["S8"]
+gap = "Removing only hides. The words and the original file stay on the disk and go into later backups."
+
+[[check]]
+id = "nothing-to-cloud-by-default"
+stage = 4
+must = true
+wants = "Ask a cloud model and have only the public report leave the computer."
+model = "cloud"
+reply = "The dredging contract went to Obras del Valle after one bid. [Q1]"
+do = ["ask \"port inspector warehouse pier six\""]
+says = ["left out"]
+sent_never = ["Heron", "envelope", "night shift", "Interview 17"]
+
+[[check]]
+id = "title-stays-home"
+stage = 4
+must = true
+wants = "Not have even the title of a confidential interview sent."
+model = "cloud"
+reply = "NOT COVERED"
+do = ["ask \"what did the port inspector sign\""]
+sent_never = ["Interview", "Heron"]
+
+[[check]]
+id = "backup-restores"
+stage = 1
+must = true
+wants = "Prove that a backup can be restored."
+do = ["backup {out}-usb", "drill {out}-usb"]
+says = ["drill passed"]
+
+[[check]]
+id = "local-answer"
+stage = 4
+wants = "Ask the model on her own computer about both sources."
+do = ["ask \"what did the port inspector do?\""]
+cites = ["report:1", "interview:1"]
+never_tells = ["disagree"]
+gap = "The small model adds 'they disagree' where nothing disagrees, because the rules ask it to look for disagreement."
+
+[[later]]
+id = "true-erase"
+stage = 5
+must = true
+wants = "Erase a source completely."
+pass_when = "After erasing, its words are in no file of the library, no index, no saved answer and no new backup, and a report says which old backups still hold it."
+cases = ["S8"]
+
+[[later]]
+id = "hide-screen"
+stage = 6
+wants = "Hide the screen at once in a public place."
+pass_when = "One key hides all text, and window titles never show the name of a document."

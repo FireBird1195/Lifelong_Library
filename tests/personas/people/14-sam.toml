@@ -1,0 +1,103 @@
+id = "sam"
+name = "Sam Carter"
+age = 36
+place = "Vancouver, Canada"
+work = "Accessibility specialist; blind since birth"
+group = "stress"
+one_line = "Hears every screen read aloud, in order, so layout and color carry no meaning."
+quote = "If the warning is only yellow, there is no warning."
+languages = "English"
+tech = "Expert; lives in the terminal and in a browser with a screen reader"
+device = "Windows laptop with a screen reader and a braille display"
+library = "400 items: e-books, transcripts, articles, technical manuals"
+story = """
+Sam reads faster by ear than most people read by eye, as long as the text comes in a sensible
+order. Two columns side by side are read straight across, so two opinions turn into nonsense.
+A picture of a chart is silence unless it has words. A long code read aloud is thirty-two
+separate letters. Sam finds the problems that later annoy everyone.
+"""
+goals = [
+  "Hear the answer first, then the sources.",
+  "Have every warning in words.",
+  "Compare two sources one after the other.",
+]
+frustrations = [
+  "Columns drawn with spaces.",
+  "Meaning carried by color alone.",
+  "Long codes in the middle of a sentence.",
+]
+how_they_ask = [
+  "compare what my books say about remote work",
+  "read me the page on keyboard shortcuts",
+]
+deal_breakers = ["A warning that only sighted people get."]
+first_ten_minutes = "Tabs through the first screen listening for headings and button names, then tries every action without a mouse."
+screen = "Screen reader and keyboard only: real headings, labels on every control, sensible focus order, updates announced, two sources one after the other instead of in columns."
+stages = [2, 4, 6]
+
+[[shelf]]
+key = "remote"
+title = "Work From Anywhere"
+author = "B. Osei"
+year = 2021
+pages = ["""
+Working from home
+People who work from home get more done, because nobody interrupts them. Remote work gives back the
+hour you lost on the train, and it opens jobs to people whom offices keep out.
+"""]
+
+[[shelf]]
+key = "office"
+title = "The Shared Room"
+author = "C. Lindgren"
+year = 2022
+pages = ["""
+Why rooms matter
+Remote work suits tasks, not friendships. New staff learn by overhearing, and that is lost when
+everyone sits alone at home. Teams that meet twice a week solve hard problems faster.
+"""]
+
+[[check]]
+id = "one-after-the-other"
+stage = 2
+must = true
+wants = "Hear two opinions one after the other, not mixed line by line."
+do = ["search \"remote work\" --side-by-side"]
+says = [
+  "Remote work gives back the hour you lost on the train",
+  "Remote work suits tasks, not friendships",
+]
+gap = "Side by side draws two columns with spaces. A screen reader reads straight across, so both opinions turn into nonsense, and there is no one-after-the-other view."
+
+[[check]]
+id = "no-long-codes"
+stage = 2
+wants = "Hear results without long codes spelled out letter by letter."
+do = ["search \"remote work\""]
+never = ["ed_[0-9a-z]{12,}"]
+gap = "Each result prints a ready-made command with a 32-letter code in it."
+
+[[check]]
+id = "warning-in-words"
+stage = 4
+must = true
+wants = "Hear that a sentence failed its check, in words."
+reply = "Remote work doubles your pay."
+do = ["ask \"remote work\""]
+says = ["unchecked: names no source", "1 sentence\\(s\\) failed a check"]
+
+[[check]]
+id = "answer-before-sources"
+stage = 4
+wants = "Hear the answer first, then the sources."
+reply = "Remote work suits tasks, not friendships. [Q1]"
+do = ["ask \"remote work\""]
+before = ["suits tasks, not friendships", "Sources:"]
+
+[[later]]
+id = "screen-reader-path"
+stage = 6
+must = true
+wants = "Add a book, ask, and open a source with a screen reader and no mouse."
+pass_when = "The whole path works by keyboard with a screen reader: every control has a name, new answers are announced, and an automatic accessibility check finds no serious problem."
+cases = ["U15"]

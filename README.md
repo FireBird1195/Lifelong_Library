@@ -350,7 +350,10 @@ The data model, in one line each:
 The engine comes first; the experience for everyone comes last, on top of a proven engine.
 The hard cases a lifetime library must handle (72 of them, with IDs, tests and
 priorities) are tracked in [`docs/edge-cases.md`](docs/edge-cases.md); measured limits
-are in [`docs/limits.md`](docs/limits.md).
+are in [`docs/limits.md`](docs/limits.md). Every phase is tried by sixteen invented people,
+each with their own books and way of asking ([`docs/personas.md`](docs/personas.md),
+[note 25](docs/concepts/25-testing-with-personas.md)); what still fails them is listed as a
+gap in the tests.
 
 1. **Archive and journal** (done): import, cite, write, review, back up, and import the
    study plan.
