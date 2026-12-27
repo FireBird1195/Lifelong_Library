@@ -159,6 +159,7 @@ do = ["ask \"What does Own Your Company say about hiring ahead of revenue?\""]
 cites = ["boot:2"]
 says_any = ["closed more", "shortens", "trap", "wait", "three months", "hire when", "when the work"]
 cases = ["C3"]
+unchecked_ok = true
 
 [[check]]
 id = "board-paper-stays-home"

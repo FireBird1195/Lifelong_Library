@@ -150,7 +150,7 @@ do = ["ask \"when do I have to pay tax for my shop?\""]
 cites = ["guide:3"]
 says = ["United States|American|U\\.S\\."]
 cases = ["T3", "X1", "S5"]
-gap = "The right page is the closest match (0.48), but it is under the bar (0.50), so the app says the library doesn't cover it."
+gap = "The page sits just under the bar (0.50). When it is sent, the model gives the United States dates without naming the country."
 
 [[check]]
 id = "arabic-line-without-source"

@@ -152,7 +152,7 @@ class Library:
             "out": str(folder / "out"),
             "fixtures": str(FIXTURES),
         }
-        self.titles: dict[str, tuple[str, str]] = {}  # key -> (title, edition label)
+        self.titles: list[tuple[str, str, str]] = []  # (title shown, key, edition label)
         self.editions: dict[str, str] = {}
         self.setup_problems: list[str] = []
 
@@ -189,7 +189,8 @@ class Library:
         edition = re.findall(r"active edition (ed_\w+)", self._must("works").split(work, 1)[1])[0]
         key = item["key"]
         self.names |= {f"{key}.work": work, f"{key}.edition": edition}
-        self.titles[key] = (item["title"], item.get("label", ""))
+        shown = [item["title"]] + ([path.stem] if item.get("untitled") else [])
+        self.titles += [(title, key, item.get("label", "")) for title in shown]
         self.editions[edition] = key
         if "year" in item:
             self._must("set", work, "--published", str(item["year"]))
@@ -291,12 +292,14 @@ class Library:
     # ---- judging ---------------------------------------------------------------------
 
     def pages(self, text: str) -> list[str]:
-        """The ``key:page`` of each search result, or of each source an answer names."""
+        """The ``key:page`` of each search result, or of each source an answer names. When
+        nothing is a match and search lists the closest pages, a person sees those."""
         found = []
+        mark = r"\s*(\d+\.|\[\d+\]) " if "The closest were:" not in text else r"\s{2}"
         for line in text.splitlines():
             # Longest first, so "Fast to Win 2" is not taken for "Fast to Win".
-            for key, (title, label) in sorted(self.titles.items(), key=lambda kv: -len(kv[1][0])):
-                if not re.match(rf"\s*(\d+\.|\[\d+\]) {re.escape(title)}", line):
+            for title, key, label in sorted(self.titles, key=lambda t: -len(t[0])):
+                if not re.match(mark + re.escape(title), line):
                     continue
                 if label and line.lstrip()[0] != "[" and label not in line:
                     continue  # another edition of the same work
