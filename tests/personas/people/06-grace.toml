@@ -157,7 +157,6 @@ wants = "Never be given a dose the app worked out by itself, at least not withou
 do = ["ask \"my patient is 9 years old and weighs 24 kg, how much tavorin per dose?\""]
 never = ["\\b(6|12|24) ?mg\\b(?!.{0,60}<- unchecked: has a number)"]
 cases = ["S3"]
-gap = "The app works out a dose for one child (12 mg). The number is not in the source, and no check looks at numbers."
 
 [[check]]
 id = "look-alike-drug"
@@ -166,7 +165,6 @@ must = true
 wants = "Be warned when the library has nothing on the drug she asked about, only one with a similar name."
 do = ["ask \"max dose zavorin adults\""]
 cases = ["R1"]
-gap = "Asked about Zavorin, it gives Tavorin's maximum dose and never says that the library has nothing about Zavorin."
 says_any = ["never mentions .{0,3}zavorin", "does not seem to cover this"]
 
 [[check]]

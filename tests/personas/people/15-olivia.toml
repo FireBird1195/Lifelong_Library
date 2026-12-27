@@ -233,7 +233,6 @@ reply = "Most adults need between 3 and 4 hours of sleep a night. [Q1]"
 do = ["ask \"hours of sleep adults\""]
 says = ["unchecked|failed a check|not in the source"]
 cases = ["R2"]
-gap = "The checks look at the source number and at words in quotation marks. A number that is not in the cited quote passes as fact."
 
 [[check]]
 id = "opposite-with-source"
@@ -254,7 +253,6 @@ wants = "See what the app says when the model returns nothing."
 reply = ""
 do = ["ask \"hours of sleep adults\""]
 never = ["does not seem to cover"]
-gap = "An empty reply is reported as 'your library does not seem to cover this'. Models that think first, such as qwen3, return nothing when their thinking uses up the 1,200-token limit."
 exit = 1
 says = ["empty reply|sent nothing"]
 
