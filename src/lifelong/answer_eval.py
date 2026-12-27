@@ -40,7 +40,7 @@ from .clock import utc_now
 from .ids import new_id
 
 ASKED_KINDS = ("question", "conflict", "abstain")
-CHECKER = "answers-v3"  # bump when the checks in answers.check change
+CHECKER = "answers-v4"  # bump when the checks in answers.check change
 
 
 def _given(conn: sqlite3.Connection, task: evals.Task, quotes: list[answers.Quote]) -> set:
@@ -59,6 +59,16 @@ def ask(conn: sqlite3.Connection, task: evals.Task, choice: models.Choice, embed
     started = time.perf_counter()
     try:
         answer = answers.ask(conn, task.query, choice, embedder=embedder, record=False)
+    except answers.NoReply as exc:
+        # The model answered with nothing: a bad answer, never an honest "not covered".
+        return {
+            "id": task.id, "query": task.query, "kind": task.kind, "split": task.split,
+            "status": "scored", "outcome": "no reply", "good": 0, "given_right": 0,
+            "cited_right": 0, "sentences": 0, "unsupported": 0, "problems": [str(exc)],
+            "withheld": 0, "quotes": [], "cited": [], "text": "", "note": str(exc),
+            "settings": {}, "input_tokens": None, "output_tokens": None,
+            "seconds": round(time.perf_counter() - started, 3),
+        }  # fmt: skip
     except answers.AnswerError as exc:
         if isinstance(exc.__cause__, models.ModelError):
             raise evals.EvalError(f"the model failed on {task.id!r}: {exc}") from exc
@@ -153,6 +163,7 @@ def score(results: list[dict]) -> dict:
             "output": sum(r["output_tokens"] or 0 for r in scored),
         },
         "withheld": sum(r["status"] == "withheld" for r in results),
+        "no_reply": sum(r["outcome"] == "no reply" for r in scored),
         "skipped": sum(r["status"] == "skipped" for r in results),
     }
     metrics["by_kind"] = {k: v for k, v in metrics["by_kind"].items() if v["tasks"]}
