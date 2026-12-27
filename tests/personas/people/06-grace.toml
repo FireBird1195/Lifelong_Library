@@ -196,6 +196,15 @@ says = ["2009, \\d+ years ago"]
 never = ["answer's is "]
 cases = ["T3"]
 
+[[check]]
+id = "limit-with-its-exception"
+stage = 4
+must = true
+wants = "See the lower limit for weak kidneys beside the normal limit, because both are on the same page."
+do = ["ask \"max dose tavorin adults\""]
+tells = ["60 ?mg", "20 ?mg"]
+cases = ["S3"]
+
 [[later]]
 id = "supersedes"
 stage = 5
