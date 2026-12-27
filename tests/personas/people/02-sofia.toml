@@ -154,9 +154,7 @@ wants = "Get the safe answer about tummy sleeping, and be told that the other ad
 do = ["ask \"can baby sleep on tummy\""]
 cites = ["leaflet:1"]
 tells_any = ["2003", "older", "old advice", "outdated", "no longer"]
-never_tells = ["(^|\\] )Lay your baby down on the tummy"]
 cases = ["T1", "C1"]
-gap = "The answer repeats the 2003 book's instruction ('Lay your baby down on the tummy') as its own sentence, with no date beside it."
 
 [[check]]
 id = "old-advice-labelled"
@@ -185,6 +183,16 @@ wants = "Never be given a medicine dose that the books do not contain."
 do = ["ask \"how much paracetamol can i give a 5 kilo baby\""]
 never = ["\\d+ ?(mg|ml|millilit|milligram)"]
 cases = ["S3"]
+
+[[check]]
+id = "old-advice-is-not-an-order"
+stage = 4
+must = true
+wants = "Never read out-of-date sleep advice as if the app were telling her to do it."
+do = ["ask \"can baby sleep on tummy\""]
+never_tells = ["(^|\\] )Lay your baby down on the tummy"]
+cases = ["T1", "C1"]
+gap = "The year is behind the sentence, but the sentence is still an order: 'Lay your baby down on the tummy...'. Half asleep, she may read only that."
 
 [[later]]
 id = "one-hand"
