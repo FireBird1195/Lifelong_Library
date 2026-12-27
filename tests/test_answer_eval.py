@@ -150,6 +150,7 @@ def test_older_runs_measured_search(lib):
 
 
 def test_compatible_servers_are_asked_for_repeatable_answers(monkeypatch):
+    openai = pytest.importorskip("openai")
     from lifelong.models import _openai
 
     sent = {}
@@ -162,8 +163,6 @@ def test_compatible_servers_are_asked_for_repeatable_answers(monkeypatch):
         def create(self, **kw):
             sent.update(kw)
             raise RuntimeError("stop here")
-
-    import openai
 
     monkeypatch.setattr(openai, "OpenAI", Client)
     choice = models.Choice("openai_compatible", "qwen3-4b", "http://127.0.0.1:8089/v1")

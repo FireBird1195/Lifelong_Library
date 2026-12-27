@@ -2,7 +2,7 @@
 SDK. A compatible service needs only its base URL and, unless it runs on this machine,
 a key saved for its host."""
 
-from . import ModelError, Reply, destination, keys, missing_library
+from . import ModelError, Reply, destination, keys, missing_library, without_thinking
 
 
 def complete(request, choice) -> Reply:
@@ -52,7 +52,7 @@ def complete(request, choice) -> Reply:
     first = response.choices[0]
     usage = response.usage
     return Reply(
-        text=(first.message.content or "").strip(),
+        text=without_thinking(first.message.content or ""),
         provider=choice.provider,
         model=response.model or choice.model,
         destination="",

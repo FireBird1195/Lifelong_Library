@@ -9,8 +9,9 @@ Without the evidence, we are just people with opinions.
 It runs privately on your own computer, keeps every citation pointing at the right page
 for life, and never rewrites what you thought at the time.
 
-> **Status:** Phase 2 in progress. The archive, journal, backups, study plan and keyword
-> search work today from the command line. A simple app in the browser comes next. See
+> **Status:** Phases 1 to 4 are done. The archive, journal, backups, study plan, keyword
+> and meaning search, and answers that cite and check every sentence work today from the
+> command line. Phase 5 (reflection) is next; a simple app in the browser comes last. See
 > [the roadmap](#roadmap).
 
 ## Why this exists
@@ -184,13 +185,15 @@ benchmark says, and what was tried and not kept.
 
 ### Language models
 
-Answers (Phase 4, in progress) are written by a language model, only from quotes in
+Answers (Phase 4) are written by a language model, only from quotes in
 your library. Ollama on this machine is the default; Claude, ChatGPT, Gemini or any
 OpenAI-compatible service work with your own key, and only read records you mark
-`cloud_permitted` (`docs/concepts/22-choosing-a-model.md`):
+`cloud_permitted` (`docs/concepts/22-choosing-a-model.md`). The answer benchmark was
+measured with Qwen3 4B Instruct, 4-bit (about 2.5 GB), so start there; plain `qwen3:4b`
+is the thinking version, which writes its reasoning first and is slower:
 
 ```powershell
-uv run lib model use ollama qwen3:8b             # after: ollama pull qwen3:8b
+uv run lib model use ollama qwen3:4b-instruct-2507-q4_K_M   # after: ollama pull qwen3:4b-instruct-2507-q4_K_M
 uv run lib model test                            # one sentence, nothing from your library
 
 uv sync --extra anthropic                        # or: openai, gemini
