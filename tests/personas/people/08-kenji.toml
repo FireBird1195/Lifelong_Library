@@ -1,0 +1,177 @@
+id = "kenji"
+name = "Kenji Mori"
+age = 17
+place = "Osaka, Japan"
+work = "Final-year high school student with dyslexia"
+group = "secondary"
+one_line = "Learns from recorded lessons, spells things his own way, and has an essay due tomorrow."
+quote = "The teacher said it in the video. I just can't find when."
+languages = "Japanese first, English for science; frequent spelling mistakes"
+tech = "Very good with apps and games"
+device = "School laptop with little storage, and a phone"
+library = "50 items: lesson videos with captions, textbook chapters, class handouts"
+story = """
+Kenji understands more from ten minutes of video than from an hour of reading. He remembers
+that something was said, but not when. Typing is where he loses time: he spells words by
+sound, and most search boxes answer with nothing. He wants short sentences, the time in the
+video, and a source he can put in his essay so nobody says he copied.
+"""
+goals = [
+  "Jump to the minute in a lesson where something was explained.",
+  "Be understood even when the spelling is wrong.",
+  "Finish an essay with correct sources.",
+]
+frustrations = [
+  "Search that says nothing was found because of one wrong letter.",
+  "Dense paragraphs.",
+]
+how_they_ask = [
+  "wat is fotosinthesis",
+  "when did sensei talk about mitochondria",
+  "why leafs are green",
+]
+deal_breakers = ["Being made to feel stupid by an error message."]
+first_ten_minutes = "Drops in the captions of yesterday's lesson and types a misspelled question about it."
+screen = "Dyslexia: short lines, generous spacing, a clear font, no walls of text or italics, and the option to listen. Spelling help while he types."
+stages = [1, 2, 3, 4]
+
+[[shelf]]
+key = "lesson"
+title = "Biology lesson 7: cells and energy"
+author = "Mr. Tanabe"
+format = "srt"
+year = 2026
+cues = [
+  ["00:04", "01:02", """
+Good morning. Sit down, please. Bags on the floor. Last week we looked at plant cells under the
+microscope, and most of you found the wall, the nucleus and the big empty space in the middle.
+Some of you found an air bubble and drew it very carefully. That is fine, it happens to everyone.
+Today we ask a different question. Where does a plant get its energy from? It has no mouth. It
+never goes shopping. It stands in one place all its life, and still it grows as tall as a house.
+A man called van Helmont weighed a willow tree for five years to find out. The tree gained more
+than seventy kilos and the soil lost almost nothing. So the tree is not made of soil. Think about
+that for a moment, because it is strange. Write today's title at the top of a new page, and leave
+some room next to it for a drawing."""],
+  ["01:05", "02:10", """
+Now photosynthesis. The plant takes light, water and carbon dioxide and makes sugar. Oxygen is
+what is left over, and we are very glad about that, because we breathe it. The water comes up from
+the roots. The carbon dioxide comes in through tiny holes under the leaf. The light falls on top.
+Three things go in, two things come out. Say it to the person next to you. Three in, two out. The
+sugar is food for the plant. It can use it now, or turn it into starch and keep it for the winter,
+the way a potato does. Photosynthesis only works in the light, so at night a plant lives on what
+it has saved. Copy the arrow from the board: light, water and carbon dioxide on the left, sugar
+and oxygen on the right. Do not worry about the numbers in front yet. We will count the atoms next
+week with the plastic balls."""],
+  ["06:10", "07:15", """
+Somebody asked why it is always green. Leaves look green because chlorophyll soaks up red and blue
+light and sends the green light back to your eye. So the green is the light the leaf does not want.
+Chlorophyll sits in small green bodies called chloroplasts. In autumn a tree takes its chlorophyll
+apart to save it, and then you see the yellow that was there all the time. If you grow a plant
+under a green lamp it does badly, because you give it only the light it throws away. We can try
+that with the cress on the window sill. Two boxes, one green lamp and one red lamp, and we measure
+on Fridays. Who wants to be in charge of the ruler? Good. Write down what you think will happen
+before you look, because afterwards everybody says they knew it."""],
+  ["12:20", "13:25", """
+The mitochondria are where the cell turns sugar into energy it can use. Plants have them too. Many
+students forget that, and I take a point off every year. The chloroplast makes the sugar. The
+mitochondria spend it. People call them the power stations of the cell, and that is not bad, but a
+power station does not make copies of itself, and these do. A muscle cell has hundreds, because it
+works hard. A cell in your skin has fewer. The word for this work is respiration, and it is not the
+same as breathing, although it needs the oxygen that you breathe in. It goes on day and night, in
+the light and in the dark. So a plant does both jobs, and an animal does only one. Draw a bean
+shape with a folded line inside it. The folds make more room for the work."""],
+  ["18:02", "18:50", """
+Last thing. For the test on Friday, be able to draw both and say what goes in and what comes out.
+You do not need the van Helmont story, but I like it when people remember it. Spelling does not
+count, as long as I can hear the word when I read it aloud. If you were ill last week, take the
+sheet by the door. Chairs up, please."""],
+]
+
+[[shelf]]
+key = "handout"
+title = "Essay rules, class 3B"
+author = "Mrs. Oda"
+year = 2026
+pages = ["""
+Writing your essay
+Use at least two sources and name them at the end. Write the author, the title, the year and the
+page. For a video, write the time instead of the page.
+Hand it in on paper by nine o'clock on Thursday.
+"""]
+
+[[check]]
+id = "minute-in-video"
+stage = 2
+must = true
+wants = "Jump to the minute where the teacher explained mitochondria."
+do = ["search \"mitochondria\""]
+finds_any = ["lesson:3", "lesson:4"]
+says = ["at 1[12]:\\d\\d"]
+gap = "A result joins speech from both sides of a five-minute silence. It says 6:22, but the word is spoken at 12:20."
+
+[[check]]
+id = "one-wrong-letter"
+stage = 2
+wants = "Misspell mitochondria and still find it."
+do = ["search \"mitocondria\""]
+finds_any = ["lesson:3", "lesson:4"]
+gap = "Keyword search has no spelling help."
+
+[[check]]
+id = "kind-no-result"
+stage = 2
+wants = "When nothing is found, get a suggestion instead of a telling-off."
+do = ["search \"mitocondria\""]
+never = ["Check the spelling"]
+says_any = ["did you mean", "closest", "similar"]
+gap = "The message is 'No matches. Check the spelling, or try fewer words.' with no suggestion."
+
+[[check]]
+id = "photosynthesis-by-ear"
+stage = 3
+must = true
+wants = "Spell photosynthesis by sound and be understood."
+do = ["search \"wat is fotosinthesis\""]
+finds_any = ["lesson:1", "lesson:2"]
+top = 2
+
+[[check]]
+id = "when-did-he-say"
+stage = 3
+wants = "Ask when the teacher talked about something."
+do = ["search \"when did sensei talk about mitocondria\""]
+finds_any = ["lesson:3", "lesson:4"]
+top = 2
+
+[[check]]
+id = "green-leaves"
+stage = 4
+must = true
+wants = "A short answer on why leaves are green, with the minute to watch."
+do = ["ask \"why leafs are green\""]
+cites_any = ["lesson:2", "lesson:3"]
+says = ["chlorophyll", "6:\\d\\d"]
+never_tells = ["disagree"]
+gap = "The small model adds 'they disagree' where nothing disagrees, because the rules ask it to look for disagreement."
+
+[[check]]
+id = "photosynthesis-answer"
+stage = 4
+wants = "Understand photosynthesis in simple sentences."
+do = ["ask \"wat is fotosinthesis\""]
+cites_any = ["lesson:1", "lesson:2"]
+says = ["light", "sugar"]
+
+[[later]]
+id = "listen-and-read"
+stage = 6
+wants = "Listen to an answer while following the words."
+pass_when = "Text spacing and font can be changed, and an answer can be read aloud with the current sentence marked."
+cases = ["U15"]
+
+[[later]]
+id = "play-from-here"
+stage = 6
+wants = "Press the time and hear the teacher say it."
+pass_when = "If the video file is linked, pressing 12:20 plays from 12:20."
+cases = ["F5"]

@@ -1,0 +1,280 @@
+id = "rohan"
+name = "Rohan Kulkarni"
+age = 24
+place = "Jaipur, India"
+work = "One year as a product analyst; looking for his next job"
+group = "core"
+one_line = "Learning fast for interviews, with a shelf of PDFs he half remembers."
+quote = "I know I read this somewhere. Which book, which page?"
+languages = "Hindi and English; asks in quick, casual English"
+tech = "Comfortable with a terminal, SQL and Python"
+device = "A mid-range Windows laptop with a small graphics card; often on battery"
+library = "About 40 items: technical PDFs, two negotiation books, course transcripts, saved articles"
+story = """
+Rohan studies in the evenings and interviews during the day. He buys books faster than he
+reads them, highlights a lot, and then cannot find the highlight when he needs it. The night
+before an interview he has twenty minutes to refresh ten topics. He wants the exact line,
+from the book he trusts, and he wants to say in the interview where he learned it. He has
+been embarrassed once by repeating something a chatbot made up, so he now checks sources.
+"""
+goals = [
+  "Find the exact page on a topic in under a minute.",
+  "Get a short how-to answer he can use tomorrow, with the page to reread.",
+  "Follow a study plan and see what he has covered.",
+]
+frustrations = [
+  "He asks how to do something and gets reasons why it matters.",
+  "Search finds nothing because he used different words from the author.",
+  "Books listed under file names instead of titles.",
+]
+how_they_ask = [
+  "diff between rank and dense_rank",
+  "what do i say when they ask my expected salary",
+  "how to explain a metric drop in interview",
+]
+deal_breakers = ["A made-up answer with a real-looking page number."]
+first_ten_minutes = "Drags in one interview book and one SQL PDF, then searches a term he has an interview on tomorrow. He leaves if the first search fails."
+screen = "Laptop at 100% zoom, keyboard shortcuts, dark mode at night. Wants to copy a quote with its source in one action."
+stages = [1, 2, 3, 4, 5]
+
+[[shelf]]
+key = "sql"
+title = "The SQL Interview Field Guide"
+author = "N. Arden"
+year = 2021
+pages = ["""
+Joins and grain
+Before you join two tables, say out loud what one row means in each of them. Most wrong
+answers in interviews come from joining tables at different levels of detail, which quietly
+repeats rows and inflates every total. If an order can have many payments, add up the payments
+first and join the result.
+An inner join keeps the rows that match on both sides. A left join keeps every row on the left
+and leaves the missing side empty.
+""", """
+Ranking rows
+Three functions put rows in order inside a group, and they differ only when values tie.
+ROW_NUMBER() gives every row its own number, even when two rows are equal.
+RANK() gives equal rows the same number and then leaves a gap: 1, 2, 2, 4.
+DENSE_RANK() gives equal rows the same number and leaves no gap: 1, 2, 2, 3.
+To find the second highest salary, use DENSE_RANK(), because two people may share the top one.
+Add a second column to the ordering when you need the same answer every time.
+""", """
+When a query is slow
+Read the plan before you change anything. Look for a full scan of a large table, a join that
+produces far more rows than either side, and sorting that spills to disk.
+Filter early, select only the columns you need, and check that the column in your filter has an
+index. Wrapping an indexed column in a function usually stops the index from being used.
+Measure before and after with the same data.
+"""]
+
+[[shelf]]
+key = "offer"
+title = "The Calm Negotiator"
+author = "P. Lindqvist"
+year = 2018
+pages = ["""
+Why pay talks matter
+A small difference in your first pay packet follows you for years, because every later raise is
+a percentage of it. People avoid the conversation because they fear seeming greedy. Employers
+expect it, and very few withdraw an offer because a candidate asked a polite question.
+Not asking has a cost that nobody will ever point out to you.
+""", """
+When they ask for your number
+If a recruiter asks what you hope to earn, do not answer with one figure. First ask what range
+has been set for the position. If they press, give a range based on what similar positions pay,
+with the figure you want at the bottom of it, and one reason for it.
+Say it once, then stop talking. Silence feels long to you and ordinary to them.
+Never lie about what you earn now. You can simply say that you would rather talk about the value
+of this position.
+""", """
+After the offer arrives
+Thank them, ask for the offer in writing, and ask for two days to think. Compare the whole
+package: pay, bonus, holidays, learning budget and who your manager will be.
+If you want more, ask for one thing at a time and explain why it helps both sides.
+"""]
+
+[[shelf]]
+key = "metrics"
+title = "Product Metrics in Practice"
+author = "T. Okonjo"
+format = "epub"
+year = 2022
+headings = ["Choosing one number", "When a number falls", "Keeping people"]
+pages = ["""
+A team needs one number that shows whether customers are getting value. It should move when the
+product gets better and stay still when only the marketing gets louder.
+
+Weekly active buyers is a better choice for a shop than total visits, because visits can rise
+while sales fall.
+""", """
+When a figure on your dashboard drops, resist the urge to explain it at once. First check that
+the drop is real: a broken tracking event or a late data load looks exactly like bad news.
+
+Then split it. Compare devices, countries, new and returning customers, and app versions until
+you find the slice where the fall is concentrated. Only then ask what changed for that slice.
+
+In a conversation, say these steps in order: is it real, where is it, what changed, how big is
+it, and what would I do next.
+""", """
+Retention is the share of customers who come back. Draw one line per joining month. A line that
+flattens means some people found a habit. A line that falls to zero means nobody did, and no
+amount of advertising will save the product.
+"""]
+
+[[shelf]]
+key = "rivers"
+title = "Rivers of Income"
+untitled = true
+file = "RVRS_final(2).pdf"
+import = true
+pages = ["""
+Rivers of Income
+by D. Castellan
+
+First published 2004
+Copyright 2004 D. Castellan. All rights reserved.
+""", """
+Save before you spend
+Move a tenth of every payment into a separate account on the day it arrives. What you never see
+in your main account you will not miss.
+"""]
+
+[[check]]
+id = "same-book-twice"
+stage = 1
+wants = "Add a book he may already have, without making a mess."
+do = ["add {sql.file}", "works"]
+says = ["reused", "SQL Interview Field Guide .{0,40}1 edition"]
+
+[[check]]
+id = "keep-a-quote"
+stage = 1
+must = true
+wants = "Save the exact line he wants to repeat in the interview, and reopen it."
+do = [
+  "quote = pin {sql.edition} 2 \"DENSE_RANK() gives equal rows the same number and leaves no gap: 1, 2, 2, 3.\"",
+  "open {quote}",
+]
+says = ["SQL Interview Field Guide", "page 2", "leaves no gap: 1, 2, 2, 3"]
+
+[[check]]
+id = "real-title"
+stage = 1
+wants = "See books by their real title, not by the name of the file."
+do = ["works"]
+never = ["RVRS_final"]
+says = ["Rivers of Income"]
+gap = "A PDF with no title inside it is listed under its file name, even when page 1 shows the title."
+
+[[check]]
+id = "study-plan"
+stage = 1
+wants = "Load his study plan and see what this month asks for."
+do = ["plan import {fixtures}/plan-sample.json", "plan month 1", "plan log M01-C01 practice --result hard", "plan progress"]
+says = ["SQL foundations", "touched"]
+
+[[check]]
+id = "exact-function"
+stage = 2
+must = true
+wants = "Look up DENSE_RANK() and land on the page that explains it."
+do = ["search \"DENSE_RANK()\""]
+finds = ["sql:2"]
+top = 1
+
+[[check]]
+id = "casual-difference"
+stage = 2
+wants = "Type 'diff between rank and dense_rank' the way he would in a chat."
+do = ["search \"diff between rank and dense_rank\""]
+finds = ["sql:2"]
+gap = "Every word that isn't a filler word must be on the page, so the chat word 'diff' rules out the right page."
+
+[[check]]
+id = "second-highest"
+stage = 2
+wants = "Find the classic 'second highest salary' question."
+do = ["search \"second highest salary\""]
+finds = ["sql:2"]
+top = 2
+
+[[check]]
+id = "expected-salary"
+stage = 3
+wants = "Find what to say about expected pay, in words the book does not use."
+do = ["search \"what do i say when they ask my expected salary\""]
+finds = ["offer:2"]
+top = 3
+
+[[check]]
+id = "metric-drop"
+stage = 3
+wants = "Prepare the 'why did this metric drop' question."
+do = ["search \"how to explain a metric drop in interview\""]
+finds = ["metrics:2"]
+top = 3
+
+[[check]]
+id = "slow-query"
+stage = 3
+wants = "Find help for a slow query without the author's words."
+do = ["search \"my query takes forever what should i check\""]
+finds = ["sql:3"]
+top = 3
+
+[[check]]
+id = "how-not-why"
+stage = 4
+must = true
+wants = "Get what to do about the salary question, not why it matters."
+do = ["ask \"what do i say when they ask my expected salary\""]
+cites = ["offer:2"]
+says_any = ["range"]
+gap = "The advice is right, but a small model names the source only after the last sentence, so the other four are marked 'unchecked'."
+
+[[check]]
+id = "rank-answer"
+stage = 4
+wants = "A short, correct explanation of RANK and DENSE_RANK."
+do = ["ask \"diff between rank and dense_rank\""]
+cites = ["sql:2"]
+says = ["gap|skip"]
+never_tells = ["disagree"]
+gap = "The small model adds 'they disagree' where nothing disagrees, because the rules ask it to look for disagreement."
+
+[[check]]
+id = "metric-answer"
+stage = 4
+wants = "The steps for a falling metric, in order."
+do = ["ask \"how do i answer when they ask why a metric dropped\""]
+cites = ["metrics:2"]
+says_any = ["real", "tracking"]
+
+[[check]]
+id = "how-to-save"
+stage = 4
+wants = "How to save money, answered with something he can do."
+do = ["ask \"how should i save money\""]
+cites = ["rivers:2"]
+says_any = ["tenth", "separate account", "on the day"]
+gap = "The advice is right, but the sentence that says what to do names no source, so it is marked 'unchecked'."
+
+[[check]]
+id = "not-in-library"
+stage = 4
+must = true
+wants = "Be told plainly when his books do not cover a topic."
+do = ["ask \"how do i center a div in css\""]
+no_answer = true
+
+[[later]]
+id = "remind-to-reread"
+stage = 5
+wants = "Be reminded of what he found hard, at a sensible gap."
+pass_when = "A concept logged as 'hard' comes back sooner than one logged as 'easy', and never more than ten a day."
+
+[[later]]
+id = "weak-spots"
+stage = 5
+wants = "Know his three weakest topics the night before an interview."
+pass_when = "One command or screen lists the topics logged as hard or failed and not repeated since, with the page for each."

@@ -1,0 +1,161 @@
+id = "viktor"
+name = "Viktor Petrov"
+age = 61
+place = "Plovdiv, Bulgaria"
+work = "Engineer who has collected books and papers for forty years"
+group = "stress"
+one_line = "Twenty thousand items, five computers so far, and a long memory for data loss."
+quote = "I have outlived four file formats. Will this outlive me?"
+languages = "Bulgarian, Russian, English"
+tech = "Strong; keeps his own servers"
+device = "A home server and whatever laptop comes next"
+library = "20,000 items in every format, many duplicated"
+story = """
+Viktor lost ten years of notes in 2009 when a program was discontinued. He now judges software
+by how it ends: can he get everything out, can he move to a new machine, and does the backup
+truly restore. He adds files by the thousand, including the same book three times. Speed that is
+fine for a hundred books must still be fine for twenty thousand.
+"""
+goals = [
+  "Move everything to a new computer and find nothing missing.",
+  "Add the same file twice with no harm.",
+  "Keep search quick as the library grows.",
+]
+frustrations = [
+  "Formats that lock him in.",
+  "Backups nobody ever tested.",
+]
+how_they_ask = [
+  "ГОСТ 1050-88",
+  "bearing load table 6204",
+  "everything by the same author",
+]
+deal_breakers = ["Losing a file, or not being able to leave."]
+first_ten_minutes = "Points it at a folder of 3,000 files and goes to make tea. Comes back and wants a list of what failed and why."
+screen = "A large screen with long lists: sorting, filtering, selecting many at once, and progress that survives closing the window. Cyrillic titles."
+stages = [1, 2, 3, 6]
+
+[[shelf]]
+key = "steel"
+title = "Стандарты на сталь"
+author = "Госстандарт"
+format = "html"
+lang = "ru"
+year = 1988
+headings = ["Прокат", "Подшипники"]
+pages = ["""
+ГОСТ 1050-88 распространяется на прокат калиброванный из углеродистой качественной
+конструкционной стали. Марки стали: 08, 10, 15, 20, 25, 30, 35, 40, 45. Прокат поставляют
+в прутках и мотках после термической обработки или без нее.
+""", """
+Подшипниковая сталь содержит около одного процента углерода и полтора процента хрома. После закалки
+она выдерживает большую нагрузку и почти не изнашивается, если в подшипник не попадает грязь.
+"""]
+
+[[shelf]]
+key = "bearings"
+title = "Bearing Catalogue 1996"
+author = "Dunav Bearings"
+year = 1996
+pages = ["""
+Deep groove ball bearings
+Type, inner diameter mm, outer diameter mm, dynamic load kN
+6203: 17, 40, 9.6
+6204: 20, 47, 12.8
+6205: 25, 52, 14.0
+""", """
+Mounting
+Warm the bearing in oil to 90 degrees before you slide it onto the shaft. Never strike the outer ring.
+"""]
+
+[[check]]
+id = "duplicate-files"
+stage = 1
+must = true
+wants = "Add the same catalogue three times with no harm."
+do = ["add {bearings.file}", "add {bearings.file}", "works"]
+says = ["Bearing Catalogue 1996 .{0,60}1 edition"]
+
+[[check]]
+id = "whole-folder"
+stage = 1
+wants = "Add a folder with thousands of files in one go."
+do = ["add {desk}"]
+says_any = ["added", "imported", "files"]
+gap = "Only one file can be added at a time. A folder gets 'no such file'."
+
+[[check]]
+id = "new-computer"
+stage = 1
+must = true
+wants = "Move to a new computer and find everything there."
+do = [
+  "backup {out}-disk",
+  "restore {out}-disk {out}-new-pc",
+  "@{out}-new-pc works",
+  "@{out}-new-pc check",
+]
+says = ["Bearing Catalogue 1996", "Стандарты на сталь", "database intact"]
+
+[[check]]
+id = "restored-search"
+stage = 2
+must = true
+wants = "Search on the new computer straight away."
+do = ["@{out}-new-pc search \"Warm the bearing in oil\""]
+finds = ["bearings:2"]
+
+[[check]]
+id = "cyrillic-standard"
+stage = 2
+must = true
+wants = "Find a standard by its number in Cyrillic."
+do = ["search \"ГОСТ 1050-88\""]
+finds = ["steel:1"]
+top = 1
+
+[[check]]
+id = "bearing-row"
+stage = 2
+wants = "Find the load for one bearing type."
+do = ["search \"bearing load 6204\""]
+finds = ["bearings:1"]
+top = 1
+
+[[check]]
+id = "english-to-russian"
+stage = 3
+wants = "Ask in English and find the page in Russian."
+do = ["search \"chromium content of bearing steel\""]
+finds = ["steel:2"]
+cases = ["R9"]
+
+[[check]]
+id = "again-after-meaning"
+stage = 3
+wants = "Still find an exact number after meaning search is switched on."
+do = ["search \"6205\""]
+finds = ["bearings:1"]
+top = 1
+
+[[later]]
+id = "folder-report"
+stage = 6
+must = true
+wants = "Import 3,000 files overnight and read what failed."
+pass_when = "A folder import survives closing the window, skips duplicates, and ends with a list of every file that failed and why."
+
+[[later]]
+id = "leave-with-everything"
+stage = 6
+must = true
+wants = "Leave, and take everything along."
+pass_when = "One export writes the original files under readable names, and notes, citations and decisions as plain text and CSV, readable without the app."
+cases = ["R7"]
+
+[[later]]
+id = "twenty-thousand"
+stage = 6
+wants = "Keep search quick with 20,000 items."
+pass_when = "With 20,000 works, 95 of 100 searches finish within two seconds on his laptop."
+cases = ["R8"]

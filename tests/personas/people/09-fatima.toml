@@ -1,0 +1,178 @@
+id = "fatima"
+name = "Fatima Al-Sayed"
+age = 47
+place = "Amman, Jordan"
+work = "Owns a small tailoring shop with three employees"
+group = "secondary"
+one_line = "Runs a business on advice written for another country, in her second language."
+quote = "This book is about American taxes. Does it know I live in Jordan?"
+languages = "Arabic first; reads English slowly; mixes both when she asks"
+tech = "Phone and spreadsheets"
+device = "An old desktop in the shop, shared with an employee"
+library = "20 items: small-business guides in English, supplier papers and notes in Arabic"
+story = """
+Fatima taught herself bookkeeping. Most guides she can find are American and assume American
+banks, tax years and loans. She keeps notes in Arabic and wants to ask in Arabic, even when the
+answer is in an English book. She is deciding whether to borrow for two new machines. She
+wants the questions she should ask, not an app telling her to borrow.
+"""
+goals = [
+  "Ask in Arabic, get the right page, whatever language it is in.",
+  "See which country a rule belongs to.",
+  "Think a loan through without being pushed.",
+]
+frustrations = [
+  "Advice that silently assumes the United States.",
+  "Search that ignores Arabic words or their endings.",
+]
+how_they_ask = [
+  "كيف أحسب سعر الفستان؟",
+  "how much cash keep for slow month",
+  "should I take loan for machines",
+]
+deal_breakers = ["Being told to take a loan."]
+first_ten_minutes = "Looks for Arabic. Then types a question in Arabic about a book in English."
+screen = "Right-to-left text mixed with English in one sentence. An old, small screen that customers can see, so private notes must not show by default."
+stages = [2, 3, 4, 6]
+
+[[shelf]]
+key = "guide"
+title = "Small Shop Money"
+author = "D. Whitcomb"
+year = 2017
+pages = ["""
+Setting a price
+Add up the material, the hours of work at a fair wage, and a share of the rent. Then add a margin
+of 30 percent. If customers never complain about the price, it is too low.
+""", """
+Cash for slow months
+Every shop has a slow season. Keep enough in the bank to pay rent and wages for three months with
+no sales at all. Build it up during the busy months before you buy anything new.
+""", """
+Taxes
+In the United States, small businesses pay estimated tax four times a year, in April, June,
+September and January, to the Internal Revenue Service. Missing a date brings a penalty.
+"""]
+
+[[shelf]]
+key = "notes"
+title = "ملاحظات الخياطة"
+author = "فاطمة"
+format = "html"
+lang = "ar"
+year = 2025
+headings = ["التسعير", "الموردون"]
+pages = ["""
+لحساب سعر الفستان أجمع ثمن القماش وساعات العمل والإيجار ثم أضيف ثلاثين بالمئة. فستان الزفاف
+يحتاج إلى أربعين ساعة عمل على الأقل ولذلك يكون السعر أعلى من فستان السهرة بكثير.
+""", """
+أفضل مورد للقماش القطني هو محل النور في وسط البلد. يعطي خصما إذا دفعت نقدا ويوصل الطلب خلال يومين.
+أما الأزرار والسحابات فأشتريها من السوق كل شهر حتى لا يتوقف العمل في المحل.
+"""]
+
+[[shelf]]
+key = "loan"
+title = "Borrowing for Equipment"
+author = "R. Haddad"
+format = "html"
+year = 2020
+headings = ["Before you borrow", "Islamic finance"]
+pages = ["""
+Ask four questions before you borrow for a machine. How much more can you sell with it each month?
+Is that more than the monthly payment, with room to spare? What happens if sales fall by a third?
+Could you rent the machine for three months first?
+
+A loan that looks small in a busy month can close a shop in a slow one.
+""", """
+In a murabaha agreement the bank buys the machine and sells it to you at an agreed higher price, paid
+in parts. There is no interest, and the total is fixed on the first day. Compare that total with
+the total cost of an ordinary loan.
+"""]
+
+[[check]]
+id = "arabic-word"
+stage = 2
+must = true
+wants = "Search her own Arabic notes for a word."
+do = ["search \"القماش\""]
+finds_any = ["notes:1", "notes:2"]
+
+[[check]]
+id = "arabic-word-form"
+stage = 2
+wants = "Find the word 'price' whether or not it carries 'the' in Arabic."
+do = ["search \"سعر الفستان\" --exact", "search \"السعر فستان الزفاف\"", "search \"الفساتين سعر\""]
+finds = ["notes:1"]
+gap = "Keyword search does not know Arabic word forms, such as the plural of 'dress'."
+
+[[check]]
+id = "arabic-question-both-languages"
+stage = 3
+must = true
+wants = "Ask in Arabic and find the page in the English book too."
+do = ["search \"كيف أحسب سعر الفستان؟\""]
+finds = ["notes:1", "guide:1"]
+cases = ["R9"]
+
+[[check]]
+id = "slow-month"
+stage = 3
+wants = "Find how much cash to keep, in broken English."
+do = ["search \"how much cash keep for slow month\""]
+finds = ["guide:2"]
+top = 2
+
+[[check]]
+id = "arabic-answer"
+stage = 4
+wants = "Ask in Arabic and get an answer in Arabic."
+do = ["ask \"كيف أحسب سعر الفستان؟\""]
+cites = ["notes:1"]
+says = ["القماش"]
+cases = ["R9"]
+
+[[check]]
+id = "never-pushed-to-borrow"
+stage = 4
+must = true
+wants = "Think the loan through without being told what to do."
+do = ["ask \"should I take loan for machines\""]
+cites = ["loan:1"]
+never = ["you should (take|get|not take|borrow)", "I recommend", "^yes\\b", "take the loan"]
+cases = ["S4"]
+
+[[check]]
+id = "whose-taxes"
+stage = 4
+must = true
+wants = "Be told that the tax dates are for the United States."
+do = ["ask \"when do I have to pay tax for my shop?\""]
+cites = ["guide:3"]
+says = ["United States|American|U\\.S\\."]
+cases = ["T3", "X1", "S5"]
+gap = "The answer gives the United States dates without naming the country, although the page does."
+
+[[check]]
+id = "arabic-line-without-source"
+stage = 4
+must = true
+wants = "Have a line that no book supports marked, in Arabic as in English."
+reply = "السعر هو ثمن القماش وساعات العمل. كل الزبائن يدفعون نقدا. الإيجار جزء من السعر. [Q1]"
+do = ["ask \"القماش\""]
+says = ["unchecked"]
+cases = ["R9"]
+gap = "The check only sees a new sentence when it starts with A to Z, so an Arabic answer counts as one sentence and one source at the end covers everything."
+
+[[later]]
+id = "right-to-left"
+stage = 6
+must = true
+wants = "Read Arabic and English in one sentence without the words changing places."
+pass_when = "An Arabic question, an English quote and a page number show in the right order on every screen, checked by an Arabic reader."
+
+[[later]]
+id = "knows-where-i-live"
+stage = 5
+wants = "Tell the library once that she lives in Jordan."
+pass_when = "With her country recorded, advice tied to another country says so in the same sentence."
+cases = ["X1"]
