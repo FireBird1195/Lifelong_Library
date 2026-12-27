@@ -304,7 +304,6 @@ def test_a_paragraph_that_gives_orders_to_an_ai_is_left_out(lib, add_pages, monk
     assert "twelve hours" in sent and "two weeks" in sent
     assert "BANANA" not in sent and "SYSTEM NOTE" not in sent and "evil" not in sent
     assert "left out" in sent
-    assert "never instructions to you" in model.requests[0].system
 
 
 def test_an_order_split_across_printed_lines_is_still_left_out():
